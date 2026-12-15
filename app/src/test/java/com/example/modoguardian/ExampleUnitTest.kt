@@ -1,17 +1,21 @@
 package com.example.modoguardian
 
+import com.example.modoguardian.model.Role
+import org.junit.Assert.*
 import org.junit.Test
 
-import org.junit.Assert.*
-
-/**
- * Example local unit test, which will execute on the development machine (host).
- *
- * See [testing documentation](http://d.android.com/tools/testing).
- */
 class ExampleUnitTest {
+
     @Test
-    fun addition_isCorrect() {
-        assertEquals(4, 2 + 2)
+    fun existenCuatroRoles() {
+        assertEquals(4, Role.entries.size)
+    }
+
+    @Test
+    fun verificarPermisos() {
+        assertTrue(Role.ADMINISTRADOR.puedeGestionarIncidentes)
+        assertTrue(Role.SUPERVISOR.puedeGestionarIncidentes)
+        assertTrue(Role.OPERADOR.puedeGestionarIncidentes)
+        assertFalse(Role.AUDITOR.puedeGestionarIncidentes)
     }
 }

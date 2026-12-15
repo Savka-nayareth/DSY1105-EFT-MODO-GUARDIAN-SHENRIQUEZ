@@ -16,7 +16,7 @@ import com.example.modoguardian.model.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class GuardianRepository {
+class GuardianRepository : EventsRepository {
   companion object {
     @Volatile
     private var database: AppDatabase? = null
@@ -101,7 +101,7 @@ class GuardianRepository {
     return usuariosPrueba
   }
 
-  suspend fun inicializarEventos() {
+  override suspend fun inicializarEventos() {
     val dao = obtenerDatabase().eventDao()
 
     if (dao.contarEventos() == 0) {
@@ -120,7 +120,7 @@ class GuardianRepository {
       .map { it.toEvent() }
   }
 
-  fun observarEventos(): Flow<List<Event>> {
+  override fun observarEventos(): Flow<List<Event>> {
     return obtenerDatabase()
       .eventDao()
       .observarEventos()
@@ -129,7 +129,7 @@ class GuardianRepository {
       }
   }
   
-  suspend fun registrarReporte(
+  override suspend fun registrarReporte(
     evento: Event,
     usuario: User
   ): Boolean {
@@ -153,12 +153,12 @@ class GuardianRepository {
     return true
   }
 
-  suspend fun actualizarEstadoEvento(
+  override suspend fun actualizarEstadoEvento(
     usuario: User?,
     eventoId: String,
     nuevoEstado: EstadoEvento,
-    fotoUri: String? = null,
-    motivoCierre: MotivoCierre? = null
+    fotoUri: String?,
+    motivoCierre: MotivoCierre?
   ): Boolean {
     if (usuario?.rol?.puedeGestionarIncidentes != true) return false
 

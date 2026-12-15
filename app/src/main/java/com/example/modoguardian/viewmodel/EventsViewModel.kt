@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 
 import com.example.modoguardian.data.GuardianRepository
+import com.example.modoguardian.data.EventsRepository
 import com.example.modoguardian.model.EstadoEvento
 import com.example.modoguardian.model.Event
 import com.example.modoguardian.model.MotivoCierre
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 class EventsViewModel(
-  private val repository: GuardianRepository = GuardianRepository()
+  private val repository: EventsRepository = GuardianRepository()
 ) : ViewModel() {
 
   private val _eventsState =
