@@ -53,6 +53,12 @@ class GuardianRepository {
       "Juan Silva (Operador)",
       "operador@guardián.cl",
       Role.OPERADOR
+    ),
+    User(
+      "4",
+      "Auditor de Seguridad",
+      "auditor@guardian.test",
+      Role.AUDITOR
     )
   )
 
@@ -148,11 +154,13 @@ class GuardianRepository {
   }
 
   suspend fun actualizarEstadoEvento(
+    usuario: User?,
     eventoId: String,
     nuevoEstado: EstadoEvento,
     fotoUri: String? = null,
     motivoCierre: MotivoCierre? = null
   ): Boolean {
+    if (usuario?.rol?.puedeGestionarIncidentes != true) return false
 
     if (
       motivoCierre != null &&
@@ -174,10 +182,12 @@ class GuardianRepository {
   }
 
   suspend fun resolverIncidente(
+    usuario: User?,
     eventoId: String,
     fotoUri: String? = null
   ): Boolean {
     return actualizarEstadoEvento(
+      usuario = usuario,
       eventoId = eventoId,
       nuevoEstado = EstadoEvento.RESUELTO,
       fotoUri = fotoUri,
@@ -187,10 +197,12 @@ class GuardianRepository {
   }
 
   suspend fun registrarFalsaAlarma(
+    usuario: User?,
     eventoId: String,
     fotoUri: String? = null
   ): Boolean {
     return actualizarEstadoEvento(
+      usuario = usuario,
       eventoId = eventoId,
       nuevoEstado = EstadoEvento.RESUELTO,
       fotoUri = fotoUri,

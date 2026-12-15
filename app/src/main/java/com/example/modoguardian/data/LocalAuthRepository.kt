@@ -26,7 +26,7 @@ class LocalAuthRepository(context: Context) {
     private val correosDemo = setOf(
         "admin@guardian.test",
         "supervisor@guardian.test",
-        "operador@guardian.test"
+        "operador@guardian.test", "auditor@guardian.test"
     )
 
     // REGISTRAR NUEVO USUARIO

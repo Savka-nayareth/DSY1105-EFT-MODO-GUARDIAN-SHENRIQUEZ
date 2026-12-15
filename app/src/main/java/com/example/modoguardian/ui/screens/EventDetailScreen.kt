@@ -44,7 +44,8 @@ fun EventDetailScreen(
     onBack: () -> Unit,
     onStatusChange: (EstadoEvento, String?) -> Unit,
     onCloseWithReason:
-        ((MotivoCierre, String?) -> Unit)? = null
+        ((MotivoCierre, String?) -> Unit)? = null,
+    canEdit: Boolean = true
 ) {
 
     val context = LocalContext.current
@@ -367,7 +368,7 @@ fun EventDetailScreen(
                                 MaterialTheme.typography.bodySmall
                         )
 
-                        if (!resolved) {
+                        if (!resolved && canEdit) {
 
                             OutlinedButton(
                                 onClick = {
@@ -437,7 +438,7 @@ fun EventDetailScreen(
                                 MaterialTheme.typography.labelMedium
                         )
 
-                        if (event.estado == EstadoEvento.PENDIENTE) {
+                        if (canEdit && event.estado == EstadoEvento.PENDIENTE) {
 
                             Button(
                                 onClick = {
@@ -452,7 +453,7 @@ fun EventDetailScreen(
                             }
                         }
 
-                        if (!resolved) {
+                        if (!resolved && canEdit) {
 
                             Button(
                                 onClick = {
@@ -483,7 +484,7 @@ fun EventDetailScreen(
                         } else {
 
                             Text(
-                                "Este evento ya está cerrado.",
+                                if (!canEdit) "Auditoría: solo lectura." else "Este evento ya está cerrado.",
                                 color = colors.secondary,
                                 fontWeight = FontWeight.Bold
                             )

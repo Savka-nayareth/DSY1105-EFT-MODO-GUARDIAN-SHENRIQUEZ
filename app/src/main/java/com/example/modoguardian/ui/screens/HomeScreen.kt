@@ -116,7 +116,10 @@ fun HomeScreen(
                             )
 
                             Text(
-                                "Panel de monitoreo · Demo",
+                                if (user?.rol?.puedeGestionarIncidentes == false)
+                                "AUDITOR · Solo lectura"
+                            else
+                                "Panel de monitoreo · ${user?.rol?.name.orEmpty()}",
                                 color = gris,
                                 style = MaterialTheme.typography.bodySmall
                             )

@@ -82,6 +82,8 @@ class LoginViewModel : ViewModel() {
                     Pair("Supervisor", Screen.HomeSupervisor.route)
                 email == "operador@guardian.test" && pass == "123456" ->
                     Pair("Operador", Screen.HomeOperador.route)
+                email == "auditor@guardian.test" && pass == "123456" ->
+                    Pair("Auditor", Screen.HomeAuditor.route)
                 else -> null
             }
 

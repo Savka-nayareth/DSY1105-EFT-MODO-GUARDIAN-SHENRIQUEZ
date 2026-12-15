@@ -87,7 +87,8 @@ class MainActivity : ComponentActivity() {
             val homeRoutes = listOf(
                 Screen.HomeAdmin.route,
                 Screen.HomeSupervisor.route,
-                Screen.HomeOperador.route
+                Screen.HomeOperador.route,
+                Screen.HomeAuditor.route
             )
 
             val homeRoute = when (currentUser?.rol) {
@@ -99,6 +100,9 @@ class MainActivity : ComponentActivity() {
 
                 Role.OPERADOR ->
                     Screen.HomeOperador.route
+
+                Role.AUDITOR ->
+                    Screen.HomeAuditor.route
 
                 else ->
                     Screen.Login.route
@@ -470,6 +474,9 @@ class MainActivity : ComponentActivity() {
 
                                         Role.OPERADOR ->
                                             Screen.HomeOperador.route
+
+                                        Role.AUDITOR ->
+                                            Screen.HomeAuditor.route
                                     }
 
                                     navController.navigate(destino) {
@@ -571,6 +578,7 @@ class MainActivity : ComponentActivity() {
                         composable("alerts") {
 
                             AlertsScreen(
+                                canEdit = currentUser?.rol?.puedeGestionarIncidentes == true,
 
                                 eventsState = eventsState,
 
@@ -581,6 +589,7 @@ class MainActivity : ComponentActivity() {
                                 onStatusChange = { eventId, status ->
 
                                     eventsViewModel.cambiarEstadoEvento(
+                                        usuario = currentUser,
 
                                         eventoId = eventId,
 
@@ -591,6 +600,7 @@ class MainActivity : ComponentActivity() {
                                 onCloseWithReason = { eventId, reason ->
 
                                     eventsViewModel.cambiarEstadoEvento(
+                                        usuario = currentUser,
 
                                         eventoId = eventId,
 
@@ -708,6 +718,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                             EventDetailScreen(
+                                canEdit = currentUser?.rol?.puedeGestionarIncidentes == true,
 
                                 event = selectedEvent,
 
@@ -718,6 +729,7 @@ class MainActivity : ComponentActivity() {
                                 onStatusChange = { status, photoUri ->
 
                                     eventsViewModel.cambiarEstadoEvento(
+                                        usuario = currentUser,
 
                                         eventoId = eventId,
 
@@ -730,6 +742,7 @@ class MainActivity : ComponentActivity() {
                                 onCloseWithReason = { reason, photoUri ->
 
                                     eventsViewModel.cambiarEstadoEvento(
+                                        usuario = currentUser,
 
                                         eventoId = eventId,
 

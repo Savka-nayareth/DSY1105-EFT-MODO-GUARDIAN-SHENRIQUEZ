@@ -157,11 +157,16 @@ class EventsViewModel(
   }
 
   fun cambiarEstadoEvento(
+    usuario: User?,
     eventoId: String,
     nuevoEstado: EstadoEvento,
     fotoUri: String? = null,
     motivoCierre: MotivoCierre? = null
   ) {
+    if (usuario?.rol?.puedeGestionarIncidentes != true) {
+      _operationError.value = "No tienes permisos para modificar incidentes"
+      return
+    }
     if (_saving.value) {
       _operationError.value =
         "Hay una actualización en curso"
@@ -176,6 +181,7 @@ class EventsViewModel(
       try {
         val actualizado =
           repository.actualizarEstadoEvento(
+            usuario = usuario,
             eventoId = eventoId,
             nuevoEstado = nuevoEstado,
             fotoUri = fotoUri,
@@ -222,18 +228,21 @@ class EventsViewModel(
     }
   }
 
-  fun confirmarAlerta(eventoId: String) {
+  fun confirmarAlerta(usuario: User?, eventoId: String) {
     cambiarEstadoEvento(
+      usuario = usuario,
       eventoId = eventoId,
       nuevoEstado = EstadoEvento.EN_PROCESO
     )
   }
 
   fun resolverIncidente(
+    usuario: User?,
     eventoId: String,
     fotoUri: String? = null
   ) {
     cambiarEstadoEvento(
+      usuario = usuario,
       eventoId = eventoId,
       nuevoEstado = EstadoEvento.RESUELTO,
       fotoUri = fotoUri,
@@ -243,10 +252,12 @@ class EventsViewModel(
   }
 
   fun registrarFalsaAlarma(
+    usuario: User?,
     eventoId: String,
     fotoUri: String? = null
   ) {
     cambiarEstadoEvento(
+      usuario = usuario,
       eventoId = eventoId,
       nuevoEstado = EstadoEvento.RESUELTO,
       fotoUri = fotoUri,

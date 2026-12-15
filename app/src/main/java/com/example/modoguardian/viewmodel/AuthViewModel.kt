@@ -53,6 +53,7 @@ class AuthViewModel(
             Screen.HomeAdmin.route -> Role.ADMINISTRADOR
             Screen.HomeSupervisor.route -> Role.SUPERVISOR
             Screen.HomeOperador.route -> Role.OPERADOR
+            Screen.HomeAuditor.route -> Role.AUDITOR
             else -> return false
         }
 

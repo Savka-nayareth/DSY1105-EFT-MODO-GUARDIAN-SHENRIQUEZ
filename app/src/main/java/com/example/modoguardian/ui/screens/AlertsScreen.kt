@@ -48,7 +48,8 @@ fun AlertsScreen(
     onCloseWithReason: ((String, MotivoCierre) -> Unit)? = null,
     saving: Boolean = false,
     operationError: String? = null,
-    operationMessage: String? = null
+    operationMessage: String? = null,
+    canEdit: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     var busqueda by rememberSaveable {
@@ -500,7 +501,7 @@ fun AlertsScreen(
                 eventoSeleccionadoId = null
             },
             title = {
-                Text("Detalle de alerta")
+                Text(if (canEdit) "Detalle de alerta" else "Auditoría · Solo lectura")
             },
             text = {
                 Column(
@@ -539,7 +540,7 @@ fun AlertsScreen(
                                     accionPendiente =
                                         AccionAlerta.CONFIRMAR
                                 },
-                                enabled = !saving,
+                                enabled = !saving && canEdit,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Confirmar alerta")
@@ -551,7 +552,7 @@ fun AlertsScreen(
                                 accionPendiente =
                                     AccionAlerta.RESOLVER
                             },
-                            enabled = !saving &&
+                            enabled = !saving && canEdit &&
                                 onCloseWithReason != null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -563,7 +564,7 @@ fun AlertsScreen(
                                 accionPendiente =
                                     AccionAlerta.FALSA_ALARMA
                             },
-                            enabled = !saving &&
+                            enabled = !saving && canEdit &&
                                 onCloseWithReason != null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -629,7 +630,7 @@ fun AlertsScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !saving,
+                    enabled = !saving && canEdit,
                     onClick = {
                         when (accion) {
                             AccionAlerta.CONFIRMAR -> {

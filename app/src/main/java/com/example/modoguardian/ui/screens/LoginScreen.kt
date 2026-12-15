@@ -80,7 +80,7 @@ fun LoginScreen(
     val correosDemo = setOf(
         "admin@guardian.test",
         "supervisor@guardian.test",
-        "operador@guardian.test"
+        "operador@guardian.test", "auditor@guardian.test"
     )
 
     // EJECUTAR OPERACIONES DE AUTENTICACIÓN

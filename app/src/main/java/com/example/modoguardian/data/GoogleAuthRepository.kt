@@ -166,7 +166,7 @@ class GoogleAuthRepository(
                     correo !in setOf(
                         "admin@guardian.test",
                         "supervisor@guardian.test",
-                        "operador@guardian.test"
+                        "operador@guardian.test", "auditor@guardian.test"
                     )
                 ) {
                     "Este correo está reservado."
