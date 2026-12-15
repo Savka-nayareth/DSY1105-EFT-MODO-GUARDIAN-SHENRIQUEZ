@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+backend/**/target/
+backend/**/data/
+data/
+.env
+*.jks
+*.keystore
