@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS guardian_camera (
+    id VARCHAR(36) PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    zone VARCHAR(150) NOT NULL,
+    online BOOLEAN NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS camera_metadata (
+    id VARCHAR(30) PRIMARY KEY
+);

@@ -24,6 +24,7 @@
         <module>ms-common</module>
         <module>ms-usuarios</module>
         <module>ms-eventos</module>
+        <module>ms-camaras</module>
     </modules>
 
     <dependencies>
