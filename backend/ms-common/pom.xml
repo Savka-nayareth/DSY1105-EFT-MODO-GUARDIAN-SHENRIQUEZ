@@ -1,0 +1,9 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>cl.modoguardian</groupId>
+        <artifactId>modo-guardian-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+    <artifactId>ms-common</artifactId>
+</project>

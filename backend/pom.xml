@@ -21,7 +21,9 @@
     </properties>
 
     <modules>
+        <module>ms-common</module>
         <module>ms-usuarios</module>
+        <module>ms-eventos</module>
     </modules>
 
     <dependencies>
