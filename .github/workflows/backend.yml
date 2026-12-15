@@ -26,6 +26,9 @@ jobs:
       - name: Compilar y probar microservicios
         run: mvn -B -f backend/pom.xml verify
 
+      - name: Probar integracion de los tres microservicios
+        run: python3 backend/smoke_test.py
+
       - name: Publicar ejecutables
         uses: actions/upload-artifact@v4
         with:
