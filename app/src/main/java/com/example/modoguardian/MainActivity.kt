@@ -38,6 +38,10 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    private val camerasViewModel:
+        com.example.modoguardian.viewmodel.CamerasViewModel by viewModels()
+
+
     private val authViewModel: AuthViewModel by viewModels()
     private val eventsViewModel: EventsViewModel by viewModels()
     private val loginViewModel: LoginViewModel by viewModels()
@@ -60,6 +64,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+
+            val camerasState by camerasViewModel.state.collectAsState()
 
             val currentUser by
                 authViewModel.currentUser.collectAsState()
@@ -120,7 +126,7 @@ class MainActivity : ComponentActivity() {
 
                 loginViewModel.cerrarSesion()
                 authViewModel.cerrarSesion()
-                eventsViewModel.cerrarSesion()
+                eventsViewModel.cerrarSesion()\n                camerasViewModel.limpiar()
 
                 navController.navigate(Screen.Login.route) {
                     popUpTo(0) {
@@ -506,7 +512,22 @@ class MainActivity : ComponentActivity() {
 
                         composable("cameras") {
 
+                            LaunchedEffect(currentUser?.id) {
+                                camerasViewModel.cargar()
+                            }
+
                             CamerasScreen(
+                                state = camerasState,
+                                onActualizar = { camerasViewModel.cargar() },
+
+                                onCrear = if (currentUser?.rol == Role.ADMINISTRADOR) {
+                                    { datos ->
+                                        camerasViewModel.guardar(
+                                            currentUser?.rol, datos, false
+                                        )
+                                    }
+                                } else null,
+
 
                                 onBack = {
                                     navController.popBackStack()
@@ -531,6 +552,18 @@ class MainActivity : ComponentActivity() {
                                     .orEmpty()
 
                             CameraDetailScreen(
+                                state = camerasState,
+                                rol = currentUser?.rol,
+                                onGuardar = {
+                                    camerasViewModel.guardar(currentUser?.rol, it, true)
+                                },
+                                onCambiarEstado = {
+                                    camerasViewModel.cambiarEstado(currentUser?.rol, it)
+                                },
+                                onEliminar = {
+                                    camerasViewModel.eliminar(currentUser?.rol, it)
+                                },
+
 
                                 cameraId = cameraId,
 

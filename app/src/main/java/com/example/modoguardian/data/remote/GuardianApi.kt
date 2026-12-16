@@ -75,7 +75,55 @@ data class EventoEstado(
     val motivoCierre: String?
 )
 
+
+data class CamaraRemota(
+    val id: String,
+    val name: String,
+    val zone: String,
+    val online: Boolean
+)
+
+data class CamaraEntrada(
+    val id: String?,
+    val name: String,
+    val zone: String,
+    val online: Boolean
+)
+
+data class CamaraEstado(val online: Boolean)
+
 interface GuardianApi {
+
+    @GET("cameras")
+    suspend fun camaras(): List<CamaraRemota>
+
+    @GET("cameras/{id}")
+    suspend fun camara(
+        @Path("id") id: String
+    ): CamaraRemota
+
+    @POST("cameras")
+    suspend fun crearCamara(
+        @Body datos: CamaraEntrada
+    ): CamaraRemota
+
+    @PUT("cameras/{id}")
+    suspend fun editarCamara(
+        @Path("id") id: String,
+        @Body datos: CamaraEntrada
+    ): CamaraRemota
+
+    @PATCH("cameras/{id}/status")
+    suspend fun cambiarEstadoCamara(
+        @Path("id") id: String,
+        @Body datos: CamaraEstado
+    ): CamaraRemota
+
+    @DELETE("cameras/{id}")
+    suspend fun eliminarCamara(
+        @Path("id") id: String
+    )
+
 
     @GET("events")
     suspend fun eventos(): List<com.example.modoguardian.model.Event>

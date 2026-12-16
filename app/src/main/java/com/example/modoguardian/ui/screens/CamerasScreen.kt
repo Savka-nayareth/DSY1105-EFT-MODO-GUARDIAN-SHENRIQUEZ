@@ -1,5 +1,7 @@
 package com.example.modoguardian.ui.screens
 
+import com.example.modoguardian.viewmodel.CamerasState
+import com.example.modoguardian.data.remote.CamaraEntrada
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -70,7 +72,10 @@ private enum class CameraFilter {
 @Composable
 fun CamerasScreen(
     onBack: () -> Unit,
-    onCameraClick: (String) -> Unit
+    onCameraClick: (String) -> Unit,
+    state: CamerasState = CamerasState(),
+    onActualizar: () -> Unit = {},
+    onCrear: ((CamaraEntrada) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     var search by rememberSaveable {
@@ -81,11 +86,24 @@ fun CamerasScreen(
         mutableStateOf(CameraFilter.TODAS)
     }
 
-    val total = demoCameras.size
-    val online = demoCameras.count { it.online }
+    var crear by remember { mutableStateOf(false) }
+
+    if (crear) {
+        CameraForm(
+            onDismiss = { crear = false },
+            onSave = { onCrear?.invoke(it) }
+        )
+    }
+
+    val camaras = state.camaras.map {
+        DemoCamera(it.id, it.name, it.zone, it.online)
+    }
+
+    val total = camaras.size
+    val online = camaras.count { it.online }
     val offline = total - online
-    val filteredCameras = remember(search, filter) {
-        demoCameras.filter { camera ->
+    val filteredCameras = remember(search, filter, camaras) {
+        camaras.filter { camera ->
             val matchesSearch =
                 camera.name.contains(search, true) ||
                 camera.zone.contains(search, true) ||
@@ -148,6 +166,36 @@ fun CamerasScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+
+            item {
+                if (state.loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+
+                state.error?.let {
+                    Text(it, color = colors.error)
+                }
+
+                state.mensaje?.let {
+                    Text(it, color = colors.primary)
+                }
+
+                OutlinedButton(
+                    onClick = onActualizar,
+                    enabled = !state.loading
+                ) {
+                    Text("Actualizar cámaras")
+                }
+
+                if (onCrear != null) {
+                    Button(
+                        onClick = { crear = true },
+                        enabled = !state.loading
+                    ) {
+                        Text("Registrar cámara")
+                    }
+                }
+            }
 
             //Panel principal
             item {
