@@ -12,6 +12,18 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.CancellationSignal
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -71,39 +83,111 @@ fun ReportIncidentScreen(
         capturaPendiente = null
     }
 
+    val scope = rememberCoroutineScope()
+    var buscandoUbicacion by remember { mutableStateOf(false) }
+    var precisionSolicitada by rememberSaveable { mutableStateOf(false) }
+
+    fun tienePermiso(permiso: String): Boolean =
+        ContextCompat.checkSelfPermission(context, permiso) ==
+            PackageManager.PERMISSION_GRANTED
+
     fun obtenerUbicacion() {
-        try {
-            val manager = context.getSystemService(
-                android.location.LocationManager::class.java
-            )
+        if (buscandoUbicacion) return
 
-            manager.getCurrentLocation(
-                android.location.LocationManager.NETWORK_PROVIDER,
-                null,
-                context.mainExecutor
-            ) { location ->
+        buscandoUbicacion = true
+        validationError = null
 
-                if (location != null) {
+        scope.launch {
+            try {
+                val manager = context.getSystemService(
+                    LocationManager::class.java
+                )
+
+                if (!manager.isLocationEnabled) {
+                    validationError = "Activa la ubicación del dispositivo"
+                    return@launch
+                }
+
+                val precisa = tienePermiso(
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+
+                val proveedores = manager.getProviders(true).filter {
+                    it == "fused" ||
+                    it == LocationManager.NETWORK_PROVIDER ||
+                    (precisa && it == LocationManager.GPS_PROVIDER)
+                }
+
+                val location = withTimeoutOrNull(35000L) {
+                    callbackFlow<Location> {
+                        val signals = mutableListOf<CancellationSignal>()
+
+                        proveedores.forEach { provider ->
+                            val signal = CancellationSignal()
+
+                            try {
+                                manager.getCurrentLocation(
+                                    provider,
+                                    signal,
+                                    context.mainExecutor
+                                ) { resultado ->
+                                    if (resultado != null) {
+                                        trySend(resultado)
+                                    }
+                                }
+                                signals.add(signal)
+                            } catch (_: Exception) {
+                                signal.cancel()
+                            }
+                        }
+
+                        if (signals.isEmpty()) close()
+
+                        awaitClose {
+                            signals.forEach { it.cancel() }
+                        }
+                    }.firstOrNull()
+                }
+
+                val resultado = location ?: proveedores.mapNotNull {
+                    runCatching {
+                        manager.getLastKnownLocation(it)
+                    }.getOrNull()
+                }.filter {
+                    val edad = android.os.SystemClock.elapsedRealtimeNanos() -
+                        it.elapsedRealtimeNanos
+                    edad in 0L..60_000_000_000L
+                }.maxByOrNull { it.elapsedRealtimeNanos }
+
+                if (resultado != null) {
                     ubicacion = String.format(
-                        java.util.Locale.US,
+                        Locale.US,
                         "%.4f, %.4f",
-                        location.latitude,
-                        location.longitude
+                        resultado.latitude,
+                        resultado.longitude
                     )
                     validationError = null
                 } else {
-                    validationError = "Ubicación no disponible"
+                    validationError =
+                        "No se obtuvo ubicación. Intenta cerca de una ventana o ingrésala manualmente."
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                validationError = "No se pudo obtener la ubicación"
+            } finally {
+                buscandoUbicacion = false
             }
-        } catch (e: Exception) {
-            validationError = "Activa la ubicación del dispositivo"
         }
     }
 
     val permisoUbicacion = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { autorizado ->
-        if (autorizado) {
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (
+            tienePermiso(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            tienePermiso(Manifest.permission.ACCESS_COARSE_LOCATION)
+        ) {
             obtenerUbicacion()
         } else {
             validationError = "Permiso de ubicación denegado"
@@ -240,21 +324,29 @@ fun ReportIncidentScreen(
 
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
+                enabled = !buscandoUbicacion,
                 onClick = {
-                    if (androidx.core.content.ContextCompat.checkSelfPermission(
-                            context,
-                            android.Manifest.permission.ACCESS_COARSE_LOCATION
-                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (
+                        tienePermiso(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                        (precisionSolicitada &&
+                            tienePermiso(Manifest.permission.ACCESS_COARSE_LOCATION))
                     ) {
                         obtenerUbicacion()
                     } else {
+                        precisionSolicitada = true
                         permisoUbicacion.launch(
-                            android.Manifest.permission.ACCESS_COARSE_LOCATION
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
                         )
                     }
                 }
             ) {
-                Text("Usar ubicación del dispositivo")
+                Text(
+                    if (buscandoUbicacion) "Buscando ubicación..."
+                    else "Usar ubicación del dispositivo"
+                )
             }
 
             ExposedDropdownMenuBox(
@@ -432,7 +524,7 @@ fun ReportIncidentScreen(
                         onSave(nuevoEvento, currentUser)
                     }
                 },
-                enabled = !saving,
+                enabled = !saving && !buscandoUbicacion,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
