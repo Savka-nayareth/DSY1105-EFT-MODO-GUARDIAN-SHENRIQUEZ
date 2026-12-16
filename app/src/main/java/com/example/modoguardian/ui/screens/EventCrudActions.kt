@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.example.modoguardian.model.Event
 import com.example.modoguardian.model.Prioridad
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventCrudActions(
     evento: Event,
@@ -42,7 +43,14 @@ fun EventCrudActions(
     if (onEditar != null) {
 
         OutlinedButton(
-            onClick = { editar = true },
+            onClick = {
+                titulo = evento.titulo
+                descripcion = evento.descripcion
+                ubicacion = evento.ubicacion
+                prioridad = evento.prioridad
+                menu = false
+                editar = true
+            },
             enabled = !ocupado,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -88,22 +96,34 @@ fun EventCrudActions(
                         label = { Text("Ubicación") }
                     )
 
-                    Box {
+                    ExposedDropdownMenuBox(
+                        expanded = menu,
+                        onExpandedChange = { menu = !menu }
+                    ) {
+                        OutlinedTextField(
+                            value = prioridad.name,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Prioridad") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(
+                                    expanded = menu
+                                )
+                            },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
 
-                        TextButton(onClick = { menu = true }) {
-                            Text("Prioridad: ${prioridad.name}")
-                        }
-
-                        DropdownMenu(
+                        ExposedDropdownMenu(
                             expanded = menu,
                             onDismissRequest = { menu = false }
                         ) {
-                            Prioridad.values().forEach {
-
+                            Prioridad.values().forEach { opcion ->
                                 DropdownMenuItem(
-                                    text = { Text(it.name) },
+                                    text = { Text(opcion.name) },
                                     onClick = {
-                                        prioridad = it
+                                        prioridad = opcion
                                         menu = false
                                     }
                                 )
