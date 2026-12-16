@@ -8,7 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.example.modoguardian.R
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Settings
 import com.example.modoguardian.data.remote.ServerConfigStore
@@ -252,11 +254,12 @@ fun LoginScreen(
                 Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    Icons.Default.Shield,
-                    contentDescription = "Modo Guardián",
-                    modifier = Modifier.size(72.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                Image(
+                    painter = painterResource(
+                        id = R.drawable.guardian_logo
+                    ),
+                    contentDescription = "Logo de Modo Guardián",
+                    modifier = Modifier.size(96.dp)
                 )
 
                 IconButton(

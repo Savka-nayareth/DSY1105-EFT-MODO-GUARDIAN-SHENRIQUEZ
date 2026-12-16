@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/guardian-logo.svg" width="145" alt="Modo Guardián">
+</p>
+
 # Modo Guardián | Evaluación Final Transversal DSY1105
 
 **Estudiante:** Savka Henríquez
@@ -5,7 +9,7 @@
 **Institución:** Duoc UC - Sede Alameda
 **Asignatura:** Desarrollo de Aplicaciones Móviles
 **Modalidad de entrega:** Individual
-**Versión:** 1.0.3
+**Versión del código fuente:** 1.0.6
 
 ## 1. Descripción del proyecto
 
