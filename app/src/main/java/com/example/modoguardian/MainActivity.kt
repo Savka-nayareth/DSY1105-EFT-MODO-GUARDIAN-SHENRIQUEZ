@@ -220,42 +220,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // INICIO DE SESIÓN
-            LaunchedEffect(loginViewModel) {
-
-                loginViewModel.navigationEvent.collect { event ->
-
-                    when (event) {
-
-                        is NavigationEvent.NavigateTo -> {
-
-                            val success =
-                                authViewModel.iniciarSesionDemo(
-                                    event.route
-                                )
-
-                            if (success) {
-
-                                navController.navigate(event.route) {
-
-                                    popUpTo(Screen.Login.route) {
-                                        inclusive = true
-                                    }
-
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
-
-                        NavigationEvent.PopBackStack,
-                        NavigationEvent.NavigateBack -> {
-
-                            navController.popBackStack()
-                        }
-                    }
-                }
-            }
-
             ModoGuardianTheme(darkTheme = darkTheme) {
 
                 // CORRECCIÓN DE LA BARRA INFERIOR

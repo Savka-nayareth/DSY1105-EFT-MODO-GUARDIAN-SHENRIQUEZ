@@ -16,7 +16,7 @@ local.properties
 
 backend/**/target/
 backend/**/data/
-data/
+/data/
 .env
 *.jks
 *.keystore

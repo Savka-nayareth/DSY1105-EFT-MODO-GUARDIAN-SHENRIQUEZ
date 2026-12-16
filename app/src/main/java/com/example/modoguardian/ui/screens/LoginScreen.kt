@@ -1,34 +1,26 @@
 package com.example.modoguardian.ui.screens
 
-import android.util.Patterns
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialException
-import com.example.modoguardian.data.LocalAuthRepository
-import com.example.modoguardian.data.GoogleAuthRepository
+import com.example.modoguardian.data.remote.RemoteSession
 import com.example.modoguardian.model.User
 import com.example.modoguardian.ui.utils.WindowSizeClass
 import com.example.modoguardian.ui.utils.rememberWindowSizeClass
-import com.example.modoguardian.viewmodel.LoginViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import com.example.modoguardian.viewmodel.*
 
 @Composable
 fun LoginScreen(
@@ -37,706 +29,290 @@ fun LoginScreen(
     onAuthenticated: (User) -> Unit = {}
 ) {
 
-    val context = LocalContext.current
-
-    val repository = remember(context) {
-        LocalAuthRepository(context)
-    }
-
-    val googleRepository = remember(context) {
-        GoogleAuthRepository(context)
-    }
-
-    val scope = rememberCoroutineScope()
-
     val state by viewModel.uiState.collectAsState()
 
-    var mostrarRegistro by rememberSaveable {
-        mutableStateOf(false)
+    var mode by remember {
+        mutableStateOf(AuthMode.LOGIN)
     }
 
-    var correo by rememberSaveable {
-        mutableStateOf("")
+    var form by remember {
+        mutableStateOf(AuthForm())
     }
 
-    var password by remember {
-        mutableStateOf("")
+    var url by remember {
+        mutableStateOf(RemoteSession.baseUrl)
     }
 
-    var confirmarPassword by remember {
-        mutableStateOf("")
+    var key by remember {
+        mutableStateOf(RemoteSession.gatewayKey)
     }
 
-    var error by remember {
-        mutableStateOf<String?>(null)
+    var showConfig by remember {
+        mutableStateOf(url.isBlank() || key.isBlank())
     }
 
-    var cargando by remember {
-        mutableStateOf(false)
-    }
-
-    val ocupado = cargando || state.isLoading
-
-    val correosDemo = setOf(
-        "admin@guardian.test",
-        "supervisor@guardian.test",
-        "operador@guardian.test", "auditor@guardian.test"
-    )
-
-    // EJECUTAR OPERACIONES DE AUTENTICACIÓN
-
-    fun ejecutar(accion: suspend () -> Unit) {
-
-        if (cargando || state.isLoading) return
-
-        error = null
-        cargando = true
-
-        scope.launch {
-
-            try {
-
-                accion()
-
-            } catch (e: CancellationException) {
-
-                throw e
-
-            } catch (e: GetCredentialCancellationException) {
-
-                error = "Inicio de sesión con Google cancelado."
-
-            } catch (e: GetCredentialException) {
-
-                error = "No se pudo acceder con Google. Revisa la configuración de autenticación."
-
-            } catch (e: IllegalArgumentException) {
-
-                error = e.message ?: "Revisa los datos ingresados."
-
-            } catch (e: Exception) {
-
-                error = "No se pudo completar la operación."
-
-            } finally {
-
-                cargando = false
-            }
-        }
-    }
-
-    // AUTENTICACIÓN CON GOOGLE
-
-    fun autenticarConGoogle() {
-
-        ejecutar {
-
-            val usuario = googleRepository.iniciarSesion()
-
-            password = ""
-            confirmarPassword = ""
-
-            onAuthenticated(usuario)
-        }
-    }
-
-    // VOLVER AL INICIO DE SESIÓN
-
-    fun volver() {
-
-        mostrarRegistro = false
-        password = ""
-        confirmarPassword = ""
-        error = null
+    fun cambiarModo(nuevo: AuthMode) {
+        mode = nuevo
+        form = form.copy(password = "", confirmar = "")
+        viewModel.limpiarMensaje()
     }
 
     BackHandler(
-        enabled = mostrarRegistro
+        mode != AuthMode.LOGIN && !state.loading
     ) {
-
-        if (!ocupado) {
-            volver()
-        }
+        cambiarModo(AuthMode.LOGIN)
     }
 
-    Scaffold { padding ->
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
 
-        Box(
-
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding(),
-
-            contentAlignment = Alignment.Center
-
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            Column(
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = "Modo Guardián",
+                modifier = Modifier.size(72.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
 
-                modifier = Modifier
-                    .widthIn(
-                        max = if (
-                            windowSize == WindowSizeClass.Compact
-                        ) 600.dp else 480.dp
-                    )
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
+            Text(
+                "MODO GUARDIÁN",
+                style = MaterialTheme.typography.headlineMedium
+            )
 
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Text(
+                when (mode) {
+                    AuthMode.LOGIN -> "Iniciar sesión"
+                    AuthMode.REGISTRO -> "Crear una cuenta"
+                    AuthMode.RECUPERAR -> "Recuperar contraseña"
+                    AuthMode.RESTABLECER -> "Restablecer contraseña"
+                },
+                style = MaterialTheme.typography.titleLarge
+            )
 
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            OutlinedButton(
+                onClick = { showConfig = !showConfig },
+                enabled = !state.loading
+            ) {
+                Text("Configurar servidor")
+            }
 
+            AnimatedVisibility(showConfig) {
+
+                Card(Modifier.fillMaxWidth()) {
+
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        CampoAuth(
+                            "URL HTTPS del servidor",
+                            url,
+                            enabled = !state.loading
+                        ) { url = it }
+
+                        CampoAuth(
+                            "Clave del servidor",
+                            key,
+                            secreto = true,
+                            enabled = !state.loading
+                        ) { key = it }
+                    }
+                }
+            }
+
+            if (mode == AuthMode.REGISTRO) {
+
+                CampoAuth("Nombre", form.nombre) {
+                    form = form.copy(nombre = it)
+                }
+
+                CampoAuth("Apellido", form.apellido) {
+                    form = form.copy(apellido = it)
+                }
+
+                CampoAuth("Domicilio", form.domicilio) {
+                    form = form.copy(domicilio = it)
+                }
+
+                CampoAuth(
+                    "Teléfono",
+                    form.telefono,
+                    tipo = KeyboardType.Phone
+                ) {
+                    form = form.copy(telefono = it)
+                }
+            }
+
+            if (mode != AuthMode.RESTABLECER) {
+
+                CampoAuth(
+                    "Correo electrónico",
+                    form.email,
+                    tipo = KeyboardType.Email
+                ) {
+                    form = form.copy(email = it)
+                }
+            }
+
+            if (mode == AuthMode.RESTABLECER) {
+
+                CampoAuth(
+                    "Código de recuperación",
+                    form.codigo,
+                    secreto = true
+                ) {
+                    form = form.copy(codigo = it)
+                }
+            }
+
+            if (mode != AuthMode.RECUPERAR) {
+
+                CampoAuth(
+                    "Contraseña",
+                    form.password,
+                    secreto = true
+                ) {
+                    form = form.copy(password = it)
+                }
+            }
+
+            if (mode == AuthMode.REGISTRO ||
+                mode == AuthMode.RESTABLECER
             ) {
 
-                // LOGOTIPO DE LA APLICACIÓN
+                CampoAuth(
+                    "Confirmar contraseña",
+                    form.confirmar,
+                    secreto = true
+                ) {
+                    form = form.copy(confirmar = it)
+                }
+            }
 
-                Icon(
-
-                    imageVector = Icons.Default.Shield,
-
-                    contentDescription = "Modo Guardián",
-
-                    tint = MaterialTheme.colorScheme.primary,
-
-                    modifier = Modifier.size(72.dp)
-                )
-
+            state.error?.let {
                 Text(
-
-                    text = "Modo Guardián",
-
-                    style = MaterialTheme.typography.headlineMedium
+                    it,
+                    color = MaterialTheme.colorScheme.error
                 )
+            }
 
+            state.mensaje?.let {
                 Text(
-
-                    text = "Sistema de Control e Incidencias",
-
-                    style = MaterialTheme.typography.bodyMedium,
-
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    it,
+                    color = MaterialTheme.colorScheme.primary
                 )
+            }
 
-                Spacer(
-                    modifier = Modifier.height(12.dp)
-                )
-
-                if (!mostrarRegistro) {
-
-                    // FORMULARIO DE INICIO DE SESIÓN
-
-                    OutlinedTextField(
-
-                        value = state.email,
-
-                        onValueChange = {
-                            error = null
-                            viewModel.onEmailChange(it)
-                        },
-
-                        label = {
-                            Text("Correo electrónico")
-                        },
-
-                        singleLine = true,
-
-                        enabled = !ocupado,
-
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email
-                        ),
-
-                        isError = state.errores.emailError != null,
-
-                        supportingText = {
-
-                            state.errores.emailError?.let {
-                                Text(it)
-                            }
-                        },
-
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-
-                        value = state.password,
-
-                        onValueChange = {
-                            error = null
-                            viewModel.onPasswordChange(it)
-                        },
-
-                        label = {
-                            Text("Contraseña")
-                        },
-
-                        singleLine = true,
-
-                        enabled = !ocupado,
-
-                        visualTransformation =
-                            PasswordVisualTransformation(),
-
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password
-                        ),
-
-                        isError = state.errores.passwordError != null,
-
-                        supportingText = {
-
-                            state.errores.passwordError?.let {
-                                Text(it)
-                            }
-                        },
-
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // BOTÓN INICIAR SESIÓN
-
-                    Button(
-
-                        onClick = {
-
-                            if (ocupado) return@Button
-
-                            val email = state.email.trim()
-
-                            when {
-
-                                email.lowercase() in correosDemo -> {
-
-                                    viewModel.autenticar()
-                                }
-
-                                !Patterns.EMAIL_ADDRESS
-                                    .matcher(email).matches() -> {
-
-                                    error = "Ingresa un correo válido."
-                                }
-
-                                state.password.isBlank() -> {
-
-                                    error = "Ingresa tu contraseña."
-                                }
-
-                                else -> {
-
-                                    ejecutar {
-
-                                        val usuario =
-                                            repository.iniciarSesion(
-                                                email,
-                                                state.password
-                                            )
-
-                                        onAuthenticated(usuario)
-                                    }
-                                }
-                            }
-                        },
-
-                        enabled = !ocupado,
-
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.loading,
+                onClick = {
+                    viewModel.enviar(
+                        mode, form, url, key,
+                        onAuthenticated
                     ) {
-
-                        Text("Iniciar sesión")
-                    }
-
-                    // BOTÓN REGISTRARSE
-
-                    OutlinedButton(
-
-                        onClick = {
-
-                            correo = ""
-                            password = ""
-                            confirmarPassword = ""
-                            error = null
-
-                            mostrarRegistro = true
-                        },
-
-                        enabled = !ocupado,
-
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-
-                    ) {
-
-                        Text("Registrarse")
-                    }
-
-                    SeparadorGoogle()
-
-                    // INICIAR SESIÓN CON GOOGLE
-
-                    BotonGoogle(
-
-                        texto = "Continuar con Google",
-
-                        habilitado = !ocupado,
-
-                        onClick = {
-                            autenticarConGoogle()
-                        }
-                    )
-
-                    state.errores.generalError?.let {
-
-                        Text(
-
-                            text = it,
-
-                            color = MaterialTheme.colorScheme.error
+                        mode = it
+                        form = form.copy(
+                            password = "",
+                            confirmar = ""
                         )
                     }
+                }
+            ) {
+
+                if (state.loading) {
+
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp
+                    )
 
                 } else {
 
-                    // FORMULARIO DE REGISTRO CORREGIDO
-
                     Text(
-
-                        text = "Crear cuenta",
-
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-
-                    // CORREO ELECTRÓNICO
-
-                    CampoRegistro(
-
-                        etiqueta = "Correo electrónico",
-
-                        valor = correo,
-
-                        cambiar = {
-                            correo = it
-                            error = null
-                        },
-
-                        habilitado = !ocupado,
-
-                        tipo = KeyboardType.Email
-                    )
-
-                    // CONTRASEÑA
-
-                    CampoRegistro(
-
-                        etiqueta = "Contraseña",
-
-                        valor = password,
-
-                        cambiar = {
-                            password = it
-                            error = null
-                        },
-
-                        habilitado = !ocupado,
-
-                        tipo = KeyboardType.Password
-                    )
-
-                    // CONFIRMAR CONTRASEÑA
-
-                    CampoRegistro(
-
-                        etiqueta = "Confirmar contraseña",
-
-                        valor = confirmarPassword,
-
-                        cambiar = {
-                            confirmarPassword = it
-                            error = null
-                        },
-
-                        habilitado = !ocupado,
-
-                        tipo = KeyboardType.Password,
-
-                        esError =
-                            confirmarPassword.isNotEmpty() &&
-                            password != confirmarPassword
-                    )
-
-                    if (
-                        confirmarPassword.isNotEmpty() &&
-                        password != confirmarPassword
-                    ) {
-
-                        Text(
-
-                            text = "Las contraseñas no coinciden.",
-
-                            color = MaterialTheme.colorScheme.error,
-
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    Text(
-
-                        text = "La contraseña debe tener al menos 8 caracteres.",
-
-                        style = MaterialTheme.typography.bodySmall,
-
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // REGISTRAR NUEVO USUARIO
-
-                    Button(
-
-                        onClick = {
-
-                            when {
-
-                                !Patterns.EMAIL_ADDRESS
-                                    .matcher(correo.trim()).matches() -> {
-
-                                    error = "Ingresa un correo electrónico válido."
-                                }
-
-                                password.length < 8 -> {
-
-                                    error = "La contraseña debe tener al menos 8 caracteres."
-                                }
-
-                                password != confirmarPassword -> {
-
-                                    error = "Las contraseñas no coinciden."
-                                }
-
-                                else -> {
-
-                                    ejecutar {
-
-                                        val usuario = repository.registrar(
-
-                                            email = correo,
-
-                                            password = password,
-
-                                            confirmarPassword = confirmarPassword
-                                        )
-
-                                        password = ""
-                                        confirmarPassword = ""
-
-                                        onAuthenticated(usuario)
-                                    }
-                                }
-                            }
-                        },
-
-                        enabled = !ocupado,
-
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-
-                    ) {
-
-                        Text("Registrarse")
-                    }
-
-                    SeparadorGoogle()
-
-                    // CREAR CUENTA CON GOOGLE
-
-                    BotonGoogle(
-
-                        texto = "Crear cuenta con Google",
-
-                        habilitado = !ocupado,
-
-                        onClick = {
-                            autenticarConGoogle()
+                        when (mode) {
+                            AuthMode.LOGIN -> "Iniciar sesión"
+                            AuthMode.REGISTRO -> "Registrarse"
+                            AuthMode.RECUPERAR -> "Solicitar recuperación"
+                            AuthMode.RESTABLECER -> "Cambiar contraseña"
                         }
                     )
+                }
+            }
 
-                    // VOLVER AL INICIO DE SESIÓN
+            if (mode == AuthMode.LOGIN) {
 
-                    OutlinedButton(
-
-                        onClick = {
-                            volver()
-                        },
-
-                        enabled = !ocupado,
-
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-
-                    ) {
-
-                        Text("Volver a iniciar sesión")
-                    }
+                TextButton(
+                    onClick = {
+                        cambiarModo(AuthMode.REGISTRO)
+                    },
+                    enabled = !state.loading
+                ) {
+                    Text("Crear una cuenta")
                 }
 
-                // INDICADOR DE CARGA
-
-                if (ocupado) {
-
-                    CircularProgressIndicator(
-
-                        modifier = Modifier.size(28.dp)
-                    )
+                TextButton(
+                    onClick = {
+                        cambiarModo(AuthMode.RECUPERAR)
+                    },
+                    enabled = !state.loading
+                ) {
+                    Text("¿Olvidaste tu contraseña?")
                 }
 
-                // MENSAJES DE ERROR
+            } else {
 
-                error?.let {
-
-                    Text(
-
-                        text = it,
-
-                        color = MaterialTheme.colorScheme.error,
-
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                TextButton(
+                    onClick = {
+                        cambiarModo(AuthMode.LOGIN)
+                    },
+                    enabled = !state.loading
+                ) {
+                    Text("Volver a iniciar sesión")
                 }
             }
         }
     }
 }
 
-// CAMPOS DEL FORMULARIO DE REGISTRO
-
 @Composable
-private fun CampoRegistro(
-
-    etiqueta: String,
-
-    valor: String,
-
-    cambiar: (String) -> Unit,
-
-    habilitado: Boolean,
-
+private fun CampoAuth(
+    label: String,
+    value: String,
+    secreto: Boolean = false,
+    enabled: Boolean = true,
     tipo: KeyboardType = KeyboardType.Text,
-
-    esError: Boolean = false
-
+    onChange: (String) -> Unit
 ) {
-
     OutlinedTextField(
-
-        value = valor,
-
-        onValueChange = cambiar,
-
-        label = {
-            Text(etiqueta)
-        },
-
-        enabled = habilitado,
-
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-
-        isError = esError,
-
+        enabled = enabled,
         keyboardOptions = KeyboardOptions(
-            keyboardType = tipo
+            keyboardType = if (secreto) {
+                KeyboardType.Password
+            } else tipo
         ),
-
-        visualTransformation =
-
-            if (tipo == KeyboardType.Password)
-
-                PasswordVisualTransformation()
-
-            else
-
-                VisualTransformation.None,
-
-        modifier = Modifier.fillMaxWidth()
+        visualTransformation = if (secreto) {
+            PasswordVisualTransformation()
+        } else {
+            VisualTransformation.None
+        }
     )
-}
-
-// SEPARADOR DE AUTENTICACIÓN
-
-@Composable
-private fun SeparadorGoogle() {
-
-    Row(
-
-        verticalAlignment = Alignment.CenterVertically,
-
-        modifier = Modifier.fillMaxWidth()
-
-    ) {
-
-        HorizontalDivider(
-            modifier = Modifier.weight(1f)
-        )
-
-        Text(
-
-            text = "  O  ",
-
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        HorizontalDivider(
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-// BOTÓN REUTILIZABLE DE GOOGLE
-
-@Composable
-private fun BotonGoogle(
-
-    texto: String,
-
-    habilitado: Boolean,
-
-    onClick: () -> Unit
-
-) {
-
-    OutlinedButton(
-
-        onClick = onClick,
-
-        enabled = habilitado,
-
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(50.dp),
-
-        shape = MaterialTheme.shapes.small
-
-    ) {
-
-        Text(
-
-            text = "G",
-
-            color = Color(0xFF4285F4),
-
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        Spacer(
-            modifier = Modifier.width(12.dp)
-        )
-
-        Text(texto)
-    }
 }
