@@ -15,6 +15,9 @@ val usarFirmaPermanente =
     !insercodeKeystorePath.isNullOrBlank() &&
     !insercodeKeystorePassword.isNullOrBlank()
 
+val guardianReleasePath = System.getenv("GUARDIAN_KEYSTORE_PATH")
+val guardianReleasePassword = System.getenv("GUARDIAN_KEYSTORE_PASSWORD")
+
 android {
 
     namespace = "com.example.modoguardian"
@@ -35,6 +38,20 @@ android {
     }
 
     signingConfigs {
+
+        if (!guardianReleasePath.isNullOrBlank() &&
+            !guardianReleasePassword.isNullOrBlank()) {
+
+            create("guardianRelease") {
+
+                storeFile = file(guardianReleasePath!!)
+                storePassword = guardianReleasePassword
+                keyAlias = "modoguardian"
+                keyPassword = guardianReleasePassword
+                storeType = "jks"
+            }
+        }
+
 
         if (usarFirmaPermanente) {
 
@@ -73,6 +90,11 @@ android {
         }
 
         getByName("release") {
+
+            if (signingConfigs.findByName("guardianRelease") != null) {
+                signingConfig = signingConfigs.getByName("guardianRelease")
+            }
+
 
             isMinifyEnabled = false
 

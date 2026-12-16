@@ -65,3 +65,34 @@ jobs:
           name: Modo-Guardian-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Generar APK firmado definitivo
+        if: github.event_name != 'pull_request'
+        env:
+          GUARDIAN_KEYSTORE_BASE64: ${{ secrets.GUARDIAN_KEYSTORE_BASE64 }}
+          GUARDIAN_KEYSTORE_PASSWORD: ${{ secrets.GUARDIAN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$GUARDIAN_KEYSTORE_BASE64" ] || [ -z "$GUARDIAN_KEYSTORE_PASSWORD" ]; then
+            echo "Faltan los secretos de firma"
+            exit 1
+          fi
+
+          export GUARDIAN_KEYSTORE_PATH="$RUNNER_TEMP/modoguardian.jks"
+
+          trap 'rm -f "$GUARDIAN_KEYSTORE_PATH"' EXIT
+
+          printf '%s' "$GUARDIAN_KEYSTORE_BASE64" | base64 --decode > "$GUARDIAN_KEYSTORE_PATH"
+
+          chmod 600 "$GUARDIAN_KEYSTORE_PATH"
+
+          bash ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Publicar APK firmado
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Modo-Guardian-APK-Firmado
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
