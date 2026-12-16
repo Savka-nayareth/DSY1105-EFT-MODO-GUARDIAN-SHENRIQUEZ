@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
 
             val camerasState by camerasViewModel.state.collectAsState()
 
+            val perfil by authViewModel.perfil.collectAsState()
+            val perfilEstado by authViewModel.perfilEstado.collectAsState()
+
             val currentUser by
                 authViewModel.currentUser.collectAsState()
 
@@ -786,7 +789,17 @@ class MainActivity : ComponentActivity() {
 
                         composable(Screen.Perfil.route) {
 
+                            LaunchedEffect(currentUser?.id) {
+                                authViewModel.cargarPerfil()
+                            }
+
                             ProfileScreen(
+                                perfil = perfil,
+                                perfilEstado = perfilEstado,
+                                onGuardarPerfil = {
+                                    authViewModel.actualizarPerfil(it)
+                                },
+
 
                                 user = currentUser,
 

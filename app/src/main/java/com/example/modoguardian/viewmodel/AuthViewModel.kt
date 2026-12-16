@@ -1,6 +1,7 @@
 
 package com.example.modoguardian.viewmodel
 
+import com.example.modoguardian.data.remote.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.modoguardian.data.GuardianRepository
@@ -73,6 +74,60 @@ class AuthViewModel(
         _currentUser.value = usuario
     }
 
+
+    private val _perfil = MutableStateFlow<UsuarioRemoto?>(null)
+    val perfil = _perfil.asStateFlow()
+
+    private val _perfilEstado = MutableStateFlow(AuthState())
+    val perfilEstado = _perfilEstado.asStateFlow()
+
+    fun cargarPerfil() {
+
+        if (RemoteSession.token == null) return
+
+        viewModelScope.launch {
+
+            try {
+                _perfil.value = RemoteSession.api().me()
+            } catch (e: Exception) {
+                _perfilEstado.value = AuthState(
+                    error = "No se pudo consultar el perfil"
+                )
+            }
+        }
+    }
+
+    fun actualizarPerfil(datos: PerfilRemoto) {
+
+        if (_perfilEstado.value.loading) return
+
+        _perfilEstado.value = AuthState(loading = true)
+
+        viewModelScope.launch {
+
+            try {
+
+                val usuario = RemoteSession.api().profile(datos)
+
+                _perfil.value = usuario
+
+                _currentUser.value = usuario.toUser().copy(
+                    fotoPerfilUri = _currentUser.value?.fotoPerfilUri
+                )
+
+                _perfilEstado.value = AuthState(
+                    mensaje = "Perfil actualizado correctamente"
+                )
+
+            } catch (e: Exception) {
+
+                _perfilEstado.value = AuthState(
+                    error = "No se pudo actualizar el perfil"
+                )
+            }
+        }
+    }
+
     fun actualizarFotoPerfil(uriString: String) {
         _currentUser.value = _currentUser.value?.copy(
             fotoPerfilUri = uriString
@@ -80,6 +135,8 @@ class AuthViewModel(
     }
 
     fun cerrarSesion() {
+        _perfil.value = null
+        _perfilEstado.value = AuthState()
         _currentUser.value = null
     }
 }

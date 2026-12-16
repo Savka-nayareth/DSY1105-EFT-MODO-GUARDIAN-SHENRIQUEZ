@@ -1,5 +1,7 @@
 package com.example.modoguardian.ui.screens
 
+import com.example.modoguardian.data.remote.*
+import com.example.modoguardian.viewmodel.AuthState
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,7 +47,10 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onPhotoUpdated: (String) -> Unit,
     onLogout: () -> Unit,
-    onOpenCameras: (() -> Unit)? = null
+    onOpenCameras: (() -> Unit)? = null,
+    perfil: UsuarioRemoto? = null,
+    perfilEstado: AuthState = AuthState(),
+    onGuardarPerfil: (PerfilRemoto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -258,11 +263,42 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        "Cuenta de demostración · INSERCODE",
+                        "Cuenta autenticada · INSERCODE",
                         color = profileGray,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
+            }
+
+            var editarPerfil by remember { mutableStateOf(false) }
+
+            perfil?.let { datos ->
+
+                Text("Domicilio: " + datos.domicilio)
+                Text("Teléfono: " + datos.telefono)
+
+                OutlinedButton(
+                    onClick = { editarPerfil = true },
+                    enabled = !perfilEstado.loading
+                ) {
+                    Text("Editar mis datos")
+                }
+
+                if (editarPerfil) {
+                    ProfileEditor(
+                        usuario = datos,
+                        onCerrar = { editarPerfil = false },
+                        onGuardar = onGuardarPerfil
+                    )
+                }
+            }
+
+            perfilEstado.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
+            perfilEstado.mensaje?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary)
             }
 
             // ESTADO DE LA CUENTA
@@ -279,19 +315,19 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     ProfileStatistic(
-                        "4",
-                        "Cámaras demo",
+                        "3",
+                        "Microservicios",
                         profileBlue
                     )
 
                     ProfileStatistic(
-                        "Local",
+                        "Activa",
                         "Sesión",
                         profileGreen
                     )
 
                     ProfileStatistic(
-                        "Demo",
+                        "HTTPS",
                         "Seguridad",
                         profileBlue
                     )
@@ -312,7 +348,7 @@ fun ProfileScreen(
                     ProfileActionRow(
                         icon = Icons.Default.Videocam,
                         title = "Mis cámaras asignadas",
-                        subtitle = "Cámaras de demostración",
+                        subtitle = "Catálogo de cámaras",
                         onClick = {
                             if (onOpenCameras != null) {
                                 onOpenCameras()
@@ -376,7 +412,7 @@ fun ProfileScreen(
                     ProfileActionRow(
                         icon = Icons.Default.Key,
                         title = "Cambiar contraseña",
-                        subtitle = "Credenciales de demostración",
+                        subtitle = "Credenciales de acceso",
                         onClick = {
                             infoDialog = Pair(
                                 "Cambiar contraseña",
@@ -394,7 +430,7 @@ fun ProfileScreen(
                     ProfileActionRow(
                         icon = Icons.Default.Devices,
                         title = "Sesiones activas",
-                        subtitle = "Sesión actual de demostración",
+                        subtitle = "Sesión autenticada",
                         onClick = {
                             infoDialog = Pair(
                                 "Sesiones activas",
