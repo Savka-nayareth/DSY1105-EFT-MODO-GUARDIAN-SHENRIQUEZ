@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
 
                 loginViewModel.cerrarSesion()
                 authViewModel.cerrarSesion()
+                eventsViewModel.cerrarSesion()
 
                 navController.navigate(Screen.Login.route) {
                     popUpTo(0) {
@@ -427,6 +428,8 @@ class MainActivity : ComponentActivity() {
                                 onAuthenticated = { usuario ->
 
                                     authViewModel.seleccionarUsuario(usuario)
+                                    eventsViewModel.limpiarSeleccion()
+                                    eventsViewModel.cargarEventos()
 
                                     val destino = when (usuario.rol) {
 

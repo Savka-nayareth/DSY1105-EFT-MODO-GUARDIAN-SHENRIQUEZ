@@ -8,7 +8,27 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+
 interface EventDao {
+
+  @Query("DELETE FROM eventos")
+  suspend fun borrarEventos()
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun guardarEventos(eventos: List<EventEntity>)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun guardarEvento(evento: EventEntity)
+
+  @androidx.room.Transaction
+  suspend fun reemplazarEventos(eventos: List<EventEntity>) {
+    borrarEventos()
+    guardarEventos(eventos)
+  }
+
+  @Query("DELETE FROM eventos WHERE id = :id")
+  suspend fun eliminarEventoLocal(id: String)
+
     
   @Query("SELECT * FROM eventos ORDER BY fechaHora DESC")
   fun observarEventos(): Flow<List<EventEntity>>

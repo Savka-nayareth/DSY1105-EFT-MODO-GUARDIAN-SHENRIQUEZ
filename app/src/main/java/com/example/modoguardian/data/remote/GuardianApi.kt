@@ -60,7 +60,53 @@ data class Restablecimiento(
     val password: String
 )
 
+
+data class EventoEntrada(
+    val id: String?,
+    val titulo: String,
+    val descripcion: String,
+    val ubicacion: String,
+    val prioridad: String,
+    val cameraId: String?
+)
+
+data class EventoEstado(
+    val estado: String,
+    val motivoCierre: String?
+)
+
 interface GuardianApi {
+
+    @GET("events")
+    suspend fun eventos(): List<com.example.modoguardian.model.Event>
+
+    @GET("events/{id}")
+    suspend fun evento(
+        @Path("id") id: String
+    ): com.example.modoguardian.model.Event
+
+    @POST("events")
+    suspend fun crearEvento(
+        @Body datos: EventoEntrada
+    ): com.example.modoguardian.model.Event
+
+    @PUT("events/{id}")
+    suspend fun editarEvento(
+        @Path("id") id: String,
+        @Body datos: EventoEntrada
+    ): com.example.modoguardian.model.Event
+
+    @PATCH("events/{id}/status")
+    suspend fun cambiarEstado(
+        @Path("id") id: String,
+        @Body datos: EventoEstado
+    ): com.example.modoguardian.model.Event
+
+    @DELETE("events/{id}")
+    suspend fun eliminarEvento(
+        @Path("id") id: String
+    )
+
 
     @POST("auth/login")
     suspend fun login(

@@ -59,7 +59,16 @@ class EventsViewModel(
     cargarEventos()
   }
 
+  fun cerrarSesion() {
+    observationJob?.cancel()
+    _eventsState.value = UiState.Loading
+    _selectedEvent.value = null
+    _operationError.value = null
+    _operationMessage.value = null
+  }
+
   fun cargarEventos() {
+    _eventsState.value = UiState.Loading
     observationJob?.cancel()
 
     observationJob = viewModelScope.launch {

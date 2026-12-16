@@ -1,6 +1,9 @@
 package com.example.modoguardian.data
 
 import android.content.Context
+import com.example.modoguardian.data.remote.RemoteSession
+import com.example.modoguardian.data.remote.EventoEntrada
+import com.example.modoguardian.data.remote.EventoEstado
 
 import com.example.modoguardian.data.local.AppDatabase
 import com.example.modoguardian.data.local.toEntity
@@ -101,14 +104,29 @@ class GuardianRepository : EventsRepository {
     return usuariosPrueba
   }
 
+
   override suspend fun inicializarEventos() {
+
+    if (RemoteSession.token == null) return
+
     val dao = obtenerDatabase().eventDao()
 
-    if (dao.contarEventos() == 0) {
-      dao.insertarEventos(
-        eventosIniciales.map { it.toEntity() }
-      )
+    val remotos = RemoteSession.api().eventos()
+
+    val locales = dao.obtenerEventos()
+      .associateBy { it.id }
+
+    val sincronizados = remotos.map { evento ->
+
+      val anterior = locales[evento.id]
+
+      evento.copy(
+        evidenciaFotoUri = anterior?.evidenciaFotoUri,
+        evidenciaVideoUri = anterior?.evidenciaVideoUri
+      ).toEntity()
     }
+
+    dao.reemplazarEventos(sincronizados)
   }
 
   suspend fun obtenerEventos(): List<Event> {
@@ -138,17 +156,24 @@ class GuardianRepository : EventsRepository {
       return false
     }
     
-    val reporte = evento.copy(
-      estado = EstadoEvento.PENDIENTE,
-      motivoCierre = null,
-      reportadoPorId = usuario.id,
-      reportadoPorNombre = usuario.nombre
 
+    val reporte = RemoteSession.api().crearEvento(
+      EventoEntrada(
+        id = evento.id,
+        titulo = evento.titulo,
+        descripcion = evento.descripcion,
+        ubicacion = evento.ubicacion,
+        prioridad = evento.prioridad.name,
+        cameraId = evento.cameraId
+      )
     )
 
-    obtenerDatabase()
-      .eventDao()
-      .insertarEvento(reporte.toEntity())
+    obtenerDatabase().eventDao().guardarEvento(
+      reporte.copy(
+        evidenciaFotoUri = evento.evidenciaFotoUri,
+        evidenciaVideoUri = evento.evidenciaVideoUri
+      ).toEntity()
+    )
 
     return true
   }
@@ -171,14 +196,26 @@ class GuardianRepository : EventsRepository {
 
     val dao = obtenerDatabase().eventDao()
 
-    val filasActualizadas =
-      dao.actualizarEstadoConMotivo(
-        eventoId = eventoId,
-        nuevoEstado = nuevoEstado.name,
-        motivoCierre = motivoCierre?.name,
-        fotoUri = fotoUri
+
+    val anterior = dao.obtenerEvento(eventoId)
+
+    val actualizado = RemoteSession.api().cambiarEstado(
+      eventoId,
+      EventoEstado(
+        estado = nuevoEstado.name,
+        motivoCierre = motivoCierre?.name
       )
-    return filasActualizadas > 0
+    )
+
+    dao.guardarEvento(
+      actualizado.copy(
+        evidenciaFotoUri = fotoUri ?: anterior?.evidenciaFotoUri,
+        evidenciaVideoUri = anterior?.evidenciaVideoUri
+      ).toEntity()
+    )
+
+    return true
+
   }
 
   suspend fun resolverIncidente(
