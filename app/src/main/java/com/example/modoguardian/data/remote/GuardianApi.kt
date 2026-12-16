@@ -43,7 +43,16 @@ data class RegistroRemoto(
     val telefono: String,
     val email: String,
     val password: String,
-    val confirmarPassword: String
+    val confirmarPassword: String,
+    val rol: String = "OPERADOR",
+    val codigoCargo: String? = null
+)
+
+data class GoogleDesafio(val nonce: String)
+
+data class GoogleEntrada(
+    val idToken: String,
+    val nonce: String
 )
 
 data class PerfilRemoto(
@@ -155,6 +164,14 @@ interface GuardianApi {
         @Path("id") id: String
     )
 
+
+    @POST("auth/google/challenge")
+    suspend fun googleChallenge(): GoogleDesafio
+
+    @POST("auth/google")
+    suspend fun google(
+        @Body datos: GoogleEntrada
+    ): SesionRemota
 
     @POST("auth/login")
     suspend fun login(

@@ -1,5 +1,11 @@
 package com.example.modoguardian.viewmodel
 
+import android.content.Context
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.exceptions.GetCredentialException
+import com.example.modoguardian.data.GoogleAuthRepository
+import com.example.modoguardian.model.Role
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.modoguardian.data.remote.*
@@ -29,57 +35,70 @@ data class AuthForm(
     val apellido: String = "",
     val domicilio: String = "",
     val telefono: String = "",
-    val codigo: String = ""
+    val codigo: String = "",
+    val rol: Role = Role.OPERADOR,
+    val codigoCargo: String = ""
 )
 
 object AuthValidator {
 
-    fun validar(
+    fun errores(
         mode: AuthMode,
         form: AuthForm
-    ): String? {
+    ): Map<String, String> {
+        val errores = linkedMapOf<String, String>()
 
         if (mode != AuthMode.RESTABLECER &&
-            !Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")
-                .matches(form.email.trim())
-        ) return "Ingresa un correo válido"
+            (!Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")
+                .matches(form.email.trim()) ||
+                form.email.length > 150)
+        ) errores["email"] = "Ingresa un correo válido"
 
-        if (mode == AuthMode.LOGIN &&
-            form.password.isBlank()
-        ) return "Ingresa tu contraseña"
+        if (mode == AuthMode.LOGIN && form.password.isBlank())
+            errores["password"] = "Ingresa tu contraseña"
 
         if (mode == AuthMode.REGISTRO) {
+            if (form.nombre.isBlank() || form.nombre.length > 100)
+                errores["nombre"] = "Ingresa un nombre válido"
 
-            if (listOf(
-                form.nombre, form.apellido,
-                form.domicilio, form.telefono
-            ).any { it.isBlank() }) {
-                return "Completa todos los campos"
-            }
+            if (form.apellido.isBlank() || form.apellido.length > 100)
+                errores["apellido"] = "Ingresa un apellido válido"
+
+            if (form.domicilio.isBlank() || form.domicilio.length > 200)
+                errores["domicilio"] = "Ingresa tu domicilio"
 
             if (!Regex("""^\+?[0-9\s-]{8,16}$""")
-                .matches(form.telefono.trim())) {
-                return "Ingresa un teléfono válido"
-            }
+                .matches(form.telefono.trim()))
+                errores["telefono"] = "Ingresa un teléfono válido"
+
+            if (form.rol == Role.AUDITOR)
+                errores["rol"] = "Selecciona un cargo válido"
+
+            if (form.rol != Role.OPERADOR &&
+                form.rol != Role.AUDITOR &&
+                form.codigoCargo.isBlank())
+                errores["codigoCargo"] = "Ingresa el código de autorización"
         }
 
-        if (mode == AuthMode.RESTABLECER &&
-            form.codigo.isBlank()
-        ) return "Ingresa el código de recuperación"
+        if (mode == AuthMode.RESTABLECER && form.codigo.isBlank())
+            errores["codigo"] = "Ingresa el código de recuperación"
 
         if (mode == AuthMode.REGISTRO ||
-            mode == AuthMode.RESTABLECER
-        ) {
+            mode == AuthMode.RESTABLECER) {
 
-            if (form.password.length < 8)
-                return "Mínimo 8 caracteres"
+            if (form.password.length < 8 ||
+                form.password.toByteArray(Charsets.UTF_8).size > 72)
+                errores["password"] = "Usa al menos 8 caracteres y hasta 72 bytes"
 
             if (form.password != form.confirmar)
-                return "Las contraseñas no coinciden"
+                errores["confirmar"] = "Las contraseñas no coinciden"
         }
 
-        return null
+        return errores
     }
+
+    fun validar(mode: AuthMode, form: AuthForm): String? =
+        errores(mode, form).values.firstOrNull()
 }
 
 class LoginViewModel : ViewModel() {
@@ -149,7 +168,9 @@ class LoginViewModel : ViewModel() {
                                 form.telefono.trim(),
                                 form.email.trim(),
                                 form.password,
-                                form.confirmar
+                                form.confirmar,
+                                form.rol.name,
+                                form.codigoCargo.trim().ifBlank { null }
                             )
                         )
 
@@ -199,7 +220,9 @@ class LoginViewModel : ViewModel() {
                     is HttpException -> when (e.code()) {
                         400 -> "Revisa los datos ingresados"
                         401 -> "Credenciales incorrectas"
-                        403 -> "Acceso no autorizado"
+                        403 -> if (mode == AuthMode.REGISTRO)
+                            "Código de cargo inválido o acceso no autorizado"
+                        else "Acceso no autorizado"
                         409 -> "El correo ya está registrado"
                         else -> "Error del servidor"
                     }
@@ -211,6 +234,61 @@ class LoginViewModel : ViewModel() {
                         "Revisa la URL y clave del servidor"
 
                     else -> "Ocurrió un error inesperado"
+                }
+
+                _uiState.value = AuthState(error = mensaje)
+            }
+        }
+    }
+
+    fun iniciarGoogle(
+        context: Context,
+        url: String,
+        key: String,
+        onAuthenticated: (User) -> Unit
+    ) {
+        if (_uiState.value.loading) return
+
+        _uiState.value = AuthState(loading = true)
+
+        viewModelScope.launch {
+            try {
+                RemoteSession.configurar(url, key)
+
+                val user = GoogleAuthRepository(context)
+                    .iniciarSesion()
+
+                _uiState.value = AuthState()
+                onAuthenticated(user)
+
+            } catch (e: CancellationException) {
+                _uiState.value = AuthState()
+                throw e
+
+            } catch (e: Exception) {
+
+                val mensaje = when (e) {
+                    is GetCredentialCancellationException ->
+                        "Inicio con Google cancelado"
+
+                    is NoCredentialException ->
+                        "No se encontró una cuenta de Google"
+
+                    is GetCredentialException ->
+                        "Revisa la configuración de Google"
+
+                    is HttpException -> when (e.code()) {
+                        401 -> "No se pudo verificar Google o la clave del servidor"
+                        403 -> "Cuenta no autorizada"
+                        409 -> "El correo ya tiene una cuenta registrada"
+                        else -> "Error de autenticación"
+                    }
+
+                    is IOException ->
+                        "No se pudo conectar al servidor"
+
+                    else ->
+                        "No fue posible iniciar sesión con Google"
                 }
 
                 _uiState.value = AuthState(error = mensaje)

@@ -70,6 +70,46 @@ class AuthValidatorTest {
     }
 
     @Test
+    fun cargosPrivilegiados() {
+        listOf(
+            com.example.modoguardian.model.Role.ADMINISTRADOR,
+            com.example.modoguardian.model.Role.SUPERVISOR
+        ).forEach { rol ->
+            val formulario = valido.copy(rol = rol)
+            assertNotNull(AuthValidator.validar(
+                AuthMode.REGISTRO, formulario
+            ))
+            assertNull(AuthValidator.validar(
+                AuthMode.REGISTRO,
+                formulario.copy(codigoCargo = "codigo-de-prueba")
+            ))
+        }
+    }
+
+    @Test
+    fun validacionDeCampos() {
+        val errores = AuthValidator.errores(
+            AuthMode.REGISTRO, AuthForm()
+        )
+        listOf(
+            "nombre", "apellido", "domicilio",
+            "telefono", "email", "password"
+        ).forEach {
+            assertTrue(errores.containsKey(it))
+        }
+    }
+
+    @Test
+    fun auditorNoEsRegistroPublico() {
+        assertNotNull(AuthValidator.validar(
+            AuthMode.REGISTRO,
+            valido.copy(
+                rol = com.example.modoguardian.model.Role.AUDITOR
+            )
+        ))
+    }
+
+    @Test
     fun recuperarClave() {
         assertNull(AuthValidator.validar(AuthMode.RECUPERAR, valido))
     }

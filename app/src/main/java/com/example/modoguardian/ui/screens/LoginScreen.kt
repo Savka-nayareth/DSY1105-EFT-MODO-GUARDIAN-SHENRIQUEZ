@@ -2,21 +2,28 @@ package com.example.modoguardian.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import com.example.modoguardian.data.remote.RemoteSession
+import com.example.modoguardian.model.Role
 import com.example.modoguardian.model.User
 import com.example.modoguardian.ui.utils.WindowSizeClass
 import com.example.modoguardian.ui.utils.rememberWindowSizeClass
@@ -28,16 +35,12 @@ fun LoginScreen(
     windowSize: WindowSizeClass = rememberWindowSizeClass(),
     onAuthenticated: (User) -> Unit = {}
 ) {
-
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
-    var mode by remember {
-        mutableStateOf(AuthMode.LOGIN)
-    }
-
-    var form by remember {
-        mutableStateOf(AuthForm())
-    }
+    var mode by remember { mutableStateOf(AuthMode.LOGIN) }
+    var form by remember { mutableStateOf(AuthForm()) }
+    var intento by remember { mutableStateOf(false) }
 
     var url by remember {
         mutableStateOf(RemoteSession.baseUrl)
@@ -51,23 +54,31 @@ fun LoginScreen(
         mutableStateOf(url.isBlank() || key.isBlank())
     }
 
+    val errores = if (intento)
+        AuthValidator.errores(mode, form)
+    else emptyMap()
+
+    val enabled = !state.loading
+
     fun cambiarModo(nuevo: AuthMode) {
         mode = nuevo
-        form = form.copy(password = "", confirmar = "")
+        intento = false
+        form = form.copy(
+            password = "",
+            confirmar = "",
+            codigoCargo = ""
+        )
         viewModel.limpiarMensaje()
     }
 
-    BackHandler(
-        mode != AuthMode.LOGIN && !state.loading
-    ) {
+    BackHandler(mode != AuthMode.LOGIN && enabled) {
         cambiarModo(AuthMode.LOGIN)
     }
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-
         Column(
             modifier = Modifier
                 .widthIn(max = 520.dp)
@@ -77,9 +88,8 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
             Icon(
-                imageVector = Icons.Default.Shield,
+                Icons.Default.Shield,
                 contentDescription = "Modo Guardián",
                 modifier = Modifier.size(72.dp),
                 tint = MaterialTheme.colorScheme.primary
@@ -101,33 +111,29 @@ fun LoginScreen(
             )
 
             OutlinedButton(
-                onClick = { showConfig = !showConfig },
-                enabled = !state.loading
+                enabled = enabled,
+                onClick = { showConfig = !showConfig }
             ) {
                 Text("Configurar servidor")
             }
 
             AnimatedVisibility(showConfig) {
-
                 Card(Modifier.fillMaxWidth()) {
-
                     Column(
                         Modifier.padding(16.dp),
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-
                         CampoAuth(
                             "URL HTTPS del servidor",
                             url,
-                            enabled = !state.loading
+                            enabled = enabled
                         ) { url = it }
 
                         CampoAuth(
                             "Clave del servidor",
                             key,
                             secreto = true,
-                            enabled = !state.loading
+                            enabled = enabled
                         ) { key = it }
                     }
                 }
@@ -135,113 +141,174 @@ fun LoginScreen(
 
             if (mode == AuthMode.REGISTRO) {
 
-                CampoAuth("Nombre", form.nombre) {
-                    form = form.copy(nombre = it)
+                Text(
+                    "Selecciona tu cargo",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    listOf(
+                        Role.ADMINISTRADOR to "Administrador",
+                        Role.SUPERVISOR to "Supervisor",
+                        Role.OPERADOR to "Operador"
+                    ).forEach { (rol, nombre) ->
+
+                        val activo = form.rol == rol
+
+                        OutlinedButton(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .semantics { selected = activo },
+                            enabled = enabled,
+                            contentPadding = PaddingValues(
+                                horizontal = 2.dp,
+                                vertical = 8.dp
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (activo)
+                                    MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (activo)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else Color.Transparent,
+                                contentColor = if (activo)
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            onClick = {
+                                form = form.copy(
+                                    rol = rol,
+                                    codigoCargo = ""
+                                )
+                                viewModel.limpiarMensaje()
+                            }
+                        ) {
+                            Text(
+                                nombre,
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                fontWeight = if (activo)
+                                    FontWeight.Bold
+                                else FontWeight.Medium
+                            )
+                        }
+                    }
                 }
 
-                CampoAuth("Apellido", form.apellido) {
-                    form = form.copy(apellido = it)
-                }
+                AnimatedVisibility(form.rol != Role.OPERADOR) {
+                    Column {
+                        Text(
+                            "Este cargo requiere autorización.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
 
-                CampoAuth("Domicilio", form.domicilio) {
-                    form = form.copy(domicilio = it)
+                        CampoAuth(
+                            "Código de autorización",
+                            form.codigoCargo,
+                            secreto = true,
+                            enabled = enabled,
+                            error = errores["codigoCargo"]
+                        ) {
+                            form = form.copy(codigoCargo = it)
+                        }
+                    }
                 }
 
                 CampoAuth(
-                    "Teléfono",
-                    form.telefono,
-                    tipo = KeyboardType.Phone
-                ) {
-                    form = form.copy(telefono = it)
-                }
+                    "Nombre", form.nombre,
+                    enabled = enabled,
+                    error = errores["nombre"]
+                ) { form = form.copy(nombre = it) }
+
+                CampoAuth(
+                    "Apellido", form.apellido,
+                    enabled = enabled,
+                    error = errores["apellido"]
+                ) { form = form.copy(apellido = it) }
+
+                CampoAuth(
+                    "Domicilio", form.domicilio,
+                    enabled = enabled,
+                    error = errores["domicilio"]
+                ) { form = form.copy(domicilio = it) }
+
+                CampoAuth(
+                    "Teléfono", form.telefono,
+                    tipo = KeyboardType.Phone,
+                    enabled = enabled,
+                    error = errores["telefono"]
+                ) { form = form.copy(telefono = it) }
             }
 
             if (mode != AuthMode.RESTABLECER) {
-
                 CampoAuth(
-                    "Correo electrónico",
-                    form.email,
-                    tipo = KeyboardType.Email
-                ) {
-                    form = form.copy(email = it)
-                }
+                    "Correo electrónico", form.email,
+                    tipo = KeyboardType.Email,
+                    enabled = enabled,
+                    error = errores["email"]
+                ) { form = form.copy(email = it) }
             }
 
             if (mode == AuthMode.RESTABLECER) {
-
                 CampoAuth(
-                    "Código de recuperación",
-                    form.codigo,
-                    secreto = true
-                ) {
-                    form = form.copy(codigo = it)
-                }
+                    "Código de recuperación", form.codigo,
+                    secreto = true,
+                    enabled = enabled,
+                    error = errores["codigo"]
+                ) { form = form.copy(codigo = it) }
             }
 
             if (mode != AuthMode.RECUPERAR) {
-
                 CampoAuth(
-                    "Contraseña",
-                    form.password,
-                    secreto = true
-                ) {
-                    form = form.copy(password = it)
-                }
+                    "Contraseña", form.password,
+                    secreto = true,
+                    enabled = enabled,
+                    error = errores["password"]
+                ) { form = form.copy(password = it) }
             }
 
             if (mode == AuthMode.REGISTRO ||
-                mode == AuthMode.RESTABLECER
-            ) {
-
+                mode == AuthMode.RESTABLECER) {
                 CampoAuth(
-                    "Confirmar contraseña",
-                    form.confirmar,
-                    secreto = true
-                ) {
-                    form = form.copy(confirmar = it)
-                }
+                    "Confirmar contraseña", form.confirmar,
+                    secreto = true,
+                    enabled = enabled,
+                    error = errores["confirmar"]
+                ) { form = form.copy(confirmar = it) }
             }
 
             state.error?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error
-                )
+                Text(it, color = MaterialTheme.colorScheme.error)
             }
 
             state.mensaje?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Text(it, color = MaterialTheme.colorScheme.primary)
             }
 
             Button(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.loading,
+                enabled = enabled,
                 onClick = {
+                    intento = true
                     viewModel.enviar(
-                        mode, form, url, key,
-                        onAuthenticated
-                    ) {
-                        mode = it
-                        form = form.copy(
-                            password = "",
-                            confirmar = ""
-                        )
-                    }
+                        mode, form, url, key, onAuthenticated
+                    ) { cambiarModo(it) }
                 }
             ) {
-
                 if (state.loading) {
-
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         strokeWidth = 2.dp
                     )
-
                 } else {
-
                     Text(
                         when (mode) {
                             AuthMode.LOGIN -> "Iniciar sesión"
@@ -255,20 +322,29 @@ fun LoginScreen(
 
             if (mode == AuthMode.LOGIN) {
 
-                TextButton(
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
                     onClick = {
-                        cambiarModo(AuthMode.REGISTRO)
-                    },
-                    enabled = !state.loading
+                        intento = false
+                        viewModel.iniciarGoogle(
+                            context, url, key, onAuthenticated
+                        )
+                    }
+                ) {
+                    Text("Continuar con Google")
+                }
+
+                TextButton(
+                    enabled = enabled,
+                    onClick = { cambiarModo(AuthMode.REGISTRO) }
                 ) {
                     Text("Crear una cuenta")
                 }
 
                 TextButton(
-                    onClick = {
-                        cambiarModo(AuthMode.RECUPERAR)
-                    },
-                    enabled = !state.loading
+                    enabled = enabled,
+                    onClick = { cambiarModo(AuthMode.RECUPERAR) }
                 ) {
                     Text("¿Olvidaste tu contraseña?")
                 }
@@ -276,10 +352,8 @@ fun LoginScreen(
             } else {
 
                 TextButton(
-                    onClick = {
-                        cambiarModo(AuthMode.LOGIN)
-                    },
-                    enabled = !state.loading
+                    enabled = enabled,
+                    onClick = { cambiarModo(AuthMode.LOGIN) }
                 ) {
                     Text("Volver a iniciar sesión")
                 }
@@ -295,6 +369,7 @@ private fun CampoAuth(
     secreto: Boolean = false,
     enabled: Boolean = true,
     tipo: KeyboardType = KeyboardType.Text,
+    error: String? = null,
     onChange: (String) -> Unit
 ) {
     OutlinedTextField(
@@ -304,15 +379,25 @@ private fun CampoAuth(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         enabled = enabled,
+        isError = error != null,
+        supportingText = if (error != null) {
+            { Text(error) }
+        } else null,
+        trailingIcon = if (error != null) {
+            {
+                Icon(
+                    Icons.Default.Error,
+                    contentDescription = "Campo inválido"
+                )
+            }
+        } else null,
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (secreto) {
+            keyboardType = if (secreto)
                 KeyboardType.Password
-            } else tipo
+            else tipo
         ),
-        visualTransformation = if (secreto) {
+        visualTransformation = if (secreto)
             PasswordVisualTransformation()
-        } else {
-            VisualTransformation.None
-        }
+        else VisualTransformation.None
     )
 }
