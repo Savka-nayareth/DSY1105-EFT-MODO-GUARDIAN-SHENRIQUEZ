@@ -165,6 +165,9 @@ interface GuardianApi {
     )
 
 
+    @GET("auth/health")
+    suspend fun comprobarServidor(): Map<String, Any>
+
     @POST("auth/google/challenge")
     suspend fun googleChallenge(): GoogleDesafio
 

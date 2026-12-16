@@ -10,6 +10,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Settings
+import com.example.modoguardian.data.remote.ServerConfigStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+import java.io.IOException
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,15 +58,49 @@ fun LoginScreen(
         mutableStateOf(RemoteSession.gatewayKey)
     }
 
-    var showConfig by remember {
-        mutableStateOf(url.isBlank() || key.isBlank())
+    var showConfig by remember { mutableStateOf(false) }
+    var configReady by remember { mutableStateOf(false) }
+    var guardandoConfig by remember { mutableStateOf(false) }
+
+    var urlTemporal by remember { mutableStateOf("") }
+    var keyTemporal by remember { mutableStateOf("") }
+
+    var errorConfig by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val scope = rememberCoroutineScope()
+
+    fun abrirConfig() {
+        urlTemporal = url
+        keyTemporal = key
+        errorConfig = null
+        showConfig = true
+    }
+
+    LaunchedEffect(Unit) {
+        val guardada = withContext(Dispatchers.IO) {
+            ServerConfigStore.cargar(context.applicationContext)
+        }
+
+        if (guardada != null) {
+            url = guardada.url
+            key = guardada.key
+        }
+
+        configReady = true
+
+        if (url.isBlank() || key.isBlank()) {
+            abrirConfig()
+        }
     }
 
     val errores = if (intento)
         AuthValidator.errores(mode, form)
     else emptyMap()
 
-    val enabled = !state.loading
+    val enabled = !state.loading &&
+        configReady && !guardandoConfig
 
     fun cambiarModo(nuevo: AuthMode) {
         mode = nuevo
@@ -75,6 +117,124 @@ fun LoginScreen(
         cambiarModo(AuthMode.LOGIN)
     }
 
+    if (showConfig) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!guardandoConfig) showConfig = false
+            },
+            title = { Text("Conexión al servidor") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(
+                        rememberScrollState()
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "Configura la conexión una sola vez."
+                    )
+
+                    CampoAuth(
+                        "URL HTTPS del servidor",
+                        urlTemporal,
+                        tipo = KeyboardType.Uri,
+                        enabled = !guardandoConfig
+                    ) { urlTemporal = it }
+
+                    CampoAuth(
+                        "Clave del servidor",
+                        keyTemporal,
+                        secreto = true,
+                        enabled = !guardandoConfig
+                    ) { keyTemporal = it }
+
+                    errorConfig?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    if (guardandoConfig) {
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !guardandoConfig,
+                    onClick = {
+                        guardandoConfig = true
+                        errorConfig = null
+
+                        scope.launch {
+                            try {
+                                RemoteSession.configurar(
+                                    urlTemporal,
+                                    keyTemporal
+                                )
+
+                                RemoteSession.api()
+                                    .comprobarServidor()
+
+                                val nuevaUrl = RemoteSession.baseUrl
+                                val nuevaKey = RemoteSession.gatewayKey
+
+                                withContext(Dispatchers.IO) {
+                                    ServerConfigStore.guardar(
+                                        context.applicationContext,
+                                        nuevaUrl,
+                                        nuevaKey
+                                    )
+                                }
+
+                                url = nuevaUrl
+                                key = nuevaKey
+
+                                viewModel.limpiarMensaje()
+                                showConfig = false
+
+                            } catch (e: CancellationException) {
+                                throw e
+
+                            } catch (e: Exception) {
+
+                                errorConfig = when {
+                                    e is HttpException &&
+                                        e.code() == 401 ->
+                                        "Clave del servidor inválida"
+
+                                    e is IllegalArgumentException ->
+                                        "Revisa la URL HTTPS y la clave"
+
+                                    e is IOException ->
+                                        "No se pudo conectar al servidor"
+
+                                    else ->
+                                        "No se pudo guardar la conexión"
+                                }
+                            } finally {
+                                guardandoConfig = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("Guardar conexión")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !guardandoConfig,
+                    onClick = { showConfig = false }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
     Box(
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -88,12 +248,28 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                Icons.Default.Shield,
-                contentDescription = "Modo Guardián",
-                modifier = Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Shield,
+                    contentDescription = "Modo Guardián",
+                    modifier = Modifier.size(72.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                IconButton(
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    enabled = enabled,
+                    onClick = { abrirConfig() }
+                ) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Ajustes de conexión"
+                    )
+                }
+            }
 
             Text(
                 "MODO GUARDIÁN",
@@ -109,35 +285,6 @@ fun LoginScreen(
                 },
                 style = MaterialTheme.typography.titleLarge
             )
-
-            OutlinedButton(
-                enabled = enabled,
-                onClick = { showConfig = !showConfig }
-            ) {
-                Text("Configurar servidor")
-            }
-
-            AnimatedVisibility(showConfig) {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CampoAuth(
-                            "URL HTTPS del servidor",
-                            url,
-                            enabled = enabled
-                        ) { url = it }
-
-                        CampoAuth(
-                            "Clave del servidor",
-                            key,
-                            secreto = true,
-                            enabled = enabled
-                        ) { key = it }
-                    }
-                }
-            }
 
             if (mode == AuthMode.REGISTRO) {
 
@@ -297,10 +444,14 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = enabled,
                 onClick = {
-                    intento = true
-                    viewModel.enviar(
-                        mode, form, url, key, onAuthenticated
-                    ) { cambiarModo(it) }
+                    if (url.isBlank() || key.isBlank()) {
+                        abrirConfig()
+                    } else {
+                        intento = true
+                        viewModel.enviar(
+                            mode, form, url, key, onAuthenticated
+                        ) { cambiarModo(it) }
+                    }
                 }
             ) {
                 if (state.loading) {
@@ -326,10 +477,14 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     onClick = {
-                        intento = false
-                        viewModel.iniciarGoogle(
-                            context, url, key, onAuthenticated
-                        )
+                        if (url.isBlank() || key.isBlank()) {
+                            abrirConfig()
+                        } else {
+                            intento = false
+                            viewModel.iniciarGoogle(
+                                context, url, key, onAuthenticated
+                            )
+                        }
                     }
                 ) {
                     Text("Continuar con Google")
