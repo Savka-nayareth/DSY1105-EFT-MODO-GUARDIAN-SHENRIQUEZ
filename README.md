@@ -17,7 +17,7 @@ La aplicación utiliza autenticación real, perfiles de usuario con diferentes p
 
 ## 2. Instalación y primer acceso
 
-La [versión 1.0.6](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases/tag/v1.0.6-eft) está publicada como prelanzamiento para Android 13 o superior. El APK incluye la aplicación móvil. Los servicios se ejecutan por separado.
+La [versión 1.0.6](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases/tag/v1.0.6-eft) corresponde a la versión definitiva de la Evaluación Final Transversal, compatible con Android 13 o superior. El APK incluye la aplicación móvil. Los servicios se ejecutan por separado.
 
 1. Instala `app-release.apk` en el teléfono. Si tienes una versión anterior con la misma firma, elige **Actualizar**.
 2. Comprueba que el servidor esté activo. Para levantar tu propio entorno, sigue la sección 10 en la rama `main`.
