@@ -22,3 +22,9 @@ CREATE TABLE IF NOT EXISTS guardian_reset (
     expires BIGINT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES guardian_user(id)
 );
+
+CREATE TABLE IF NOT EXISTS guardian_google (
+    google_sub VARCHAR(255) PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL UNIQUE,
+    FOREIGN KEY (user_id) REFERENCES guardian_user(id)
+);

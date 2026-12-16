@@ -37,8 +37,10 @@ public class AuthService {
     public record Registro(
         String nombre, String apellido, String domicilio,
         String telefono, String email, String password,
-        String confirmarPassword
+        String confirmarPassword, String rol, String codigoCargo
     ) {}
+
+    public record GoogleEntrada(String idToken, String nonce) {}
 
     public record Credenciales(String email, String password) {}
     public record Sesion(String token, Usuario usuario) {}
@@ -53,6 +55,14 @@ public class AuthService {
     public record CambioRol(String rol) {}
 
     private record Cuenta(Usuario usuario, String passHash) {}
+
+    private final GoogleIdentityService google;
+
+    @Value("${GUARDIAN_ADMIN_INVITE:}")
+    private String adminInvite;
+
+    @Value("${GUARDIAN_SUPERVISOR_INVITE:}")
+    private String supervisorInvite;
 
     private final JdbcTemplate db;
     private final ObjectProvider<JavaMailSender> mail;
@@ -87,8 +97,10 @@ public class AuthService {
 
     public AuthService(
         JdbcTemplate db,
-        ObjectProvider<JavaMailSender> mail
+        ObjectProvider<JavaMailSender> mail,
+        GoogleIdentityService google
     ) {
+        this.google = google;
         this.db = db;
         this.mail = mail;
     }
@@ -219,7 +231,7 @@ public class AuthService {
             campo(r.domicilio(), 200),
             campo(r.telefono(), 30),
             correo,
-            "OPERADOR"
+            rolRegistro(r.rol(), r.codigoCargo())
         );
 
         try {
@@ -231,6 +243,111 @@ public class AuthService {
             );
         } catch (DuplicateKeyException e) {
             throw error(HttpStatus.CONFLICT, "Correo registrado");
+        }
+
+        return crearSesion(u);
+    }
+
+    private String rolRegistro(String solicitado, String codigo) {
+
+        String rol = solicitado == null || solicitado.isBlank()
+            ? "OPERADOR"
+            : solicitado.trim().toUpperCase(Locale.ROOT);
+
+        if ("OPERADOR".equals(rol)) {
+            return rol;
+        }
+
+        String autorizado = switch (rol) {
+            case "ADMINISTRADOR" -> adminInvite;
+            case "SUPERVISOR" -> supervisorInvite;
+            default -> "";
+        };
+
+        if (autorizado.isBlank() || codigo == null
+                || !MessageDigest.isEqual(
+                    autorizado.getBytes(StandardCharsets.UTF_8),
+                    codigo.getBytes(StandardCharsets.UTF_8)
+                )) {
+            throw error(
+                HttpStatus.FORBIDDEN,
+                "Código de cargo inválido o acceso no autorizado"
+            );
+        }
+
+        return rol;
+    }
+
+    public String googleChallenge() {
+        return google.desafio();
+    }
+
+    private String nombreGoogle(String dato, String alternativa) {
+        String nombre = dato == null || dato.isBlank()
+            ? alternativa
+            : dato.trim();
+
+        return nombre.substring(0, Math.min(nombre.length(), 100));
+    }
+
+    @Transactional
+    public Sesion loginGoogle(GoogleEntrada entrada) {
+
+        GoogleIdentityService.Identidad identidad = google.validar(
+            entrada.idToken(), entrada.nonce()
+        );
+
+        String correo = email(identidad.email());
+
+        if (correo.endsWith("@guardian.test")) {
+            throw error(HttpStatus.FORBIDDEN, "Correo reservado");
+        }
+
+        Usuario existente = db.query(
+            """
+            SELECT u.* FROM guardian_user u
+            JOIN guardian_google g ON g.user_id = u.id
+            WHERE g.google_sub = ?
+            """,
+            USER_MAPPER,
+            identidad.sub()
+        ).stream().findFirst().orElse(null);
+
+        if (existente != null) {
+            return crearSesion(existente);
+        }
+
+        if (buscarCuenta(correo) != null) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "El correo ya pertenece a otra cuenta"
+            );
+        }
+
+        Usuario u = new Usuario(
+            UUID.randomUUID().toString(),
+            nombreGoogle(identidad.nombre(), "Usuario"),
+            nombreGoogle(identidad.apellido(), "Google"),
+            "Sin registrar",
+            "Sin registrar",
+            correo,
+            "OPERADOR"
+        );
+
+        try {
+            db.update(
+                "INSERT INTO guardian_user VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                u.id(), u.nombre(), u.apellido(),
+                u.domicilio(), u.telefono(), u.email(),
+                encoder.encode(generarToken()), u.rol()
+            );
+
+            db.update(
+                "INSERT INTO guardian_google VALUES (?, ?)",
+                identidad.sub(), u.id()
+            );
+        } catch (DuplicateKeyException e) {
+            throw error(HttpStatus.CONFLICT, "Cuenta ya registrada");
         }
 
         return crearSesion(u);
@@ -344,6 +461,13 @@ public class AuthService {
     public void recuperar(Recuperacion solicitud) {
         Cuenta cuenta = buscarCuenta(email(solicitud.email()));
         if (cuenta == null) return;
+
+        Integer googleCuenta = db.queryForObject(
+            "SELECT COUNT(*) FROM guardian_google WHERE user_id = ?",
+            Integer.class, cuenta.usuario().id()
+        );
+
+        if (googleCuenta != null && googleCuenta > 0) return;
 
         long ahora = System.currentTimeMillis();
 

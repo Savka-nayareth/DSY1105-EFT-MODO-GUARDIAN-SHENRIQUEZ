@@ -34,6 +34,16 @@ public class AuthController {
         return service.registrar(registro);
     }
 
+    @PostMapping("/google/challenge")
+    public Map<String, String> googleChallenge() {
+        return Map.of("nonce", service.googleChallenge());
+    }
+
+    @PostMapping("/google")
+    public Sesion google(@RequestBody GoogleEntrada datos) {
+        return service.loginGoogle(datos);
+    }
+
     @PostMapping("/login")
     public Sesion login(@RequestBody Credenciales credenciales) {
         return service.login(credenciales);

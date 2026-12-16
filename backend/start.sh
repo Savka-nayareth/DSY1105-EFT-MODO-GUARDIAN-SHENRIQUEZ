@@ -28,6 +28,19 @@ if [ ! -f "$RUNTIME/gateway.key" ]; then
         > "$RUNTIME/gateway.key"
 fi
 
+for cargo in admin supervisor; do
+    archivo="$RUNTIME/$cargo-invite.key"
+
+    if [ ! -s "$archivo" ]; then
+        python3 -c "import secrets; print(secrets.token_urlsafe(32))" > "$archivo"
+    fi
+
+    chmod 600 "$archivo"
+done
+
+export GUARDIAN_ADMIN_INVITE="$(cat "$RUNTIME/admin-invite.key")"
+export GUARDIAN_SUPERVISOR_INVITE="$(cat "$RUNTIME/supervisor-invite.key")"
+
 cd "$RUNTIME"
 
 export GUARDIAN_DEMO=true
