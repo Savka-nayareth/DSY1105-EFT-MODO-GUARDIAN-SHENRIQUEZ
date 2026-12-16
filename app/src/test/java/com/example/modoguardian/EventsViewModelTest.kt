@@ -36,6 +36,27 @@ class EventsViewModelTest {
         var reportes = 0
         var errorCarga = false
         var resultado = true
+        var fallarOperacion = false
+        var editados = 0
+        var eliminados = 0
+
+        override suspend fun editarEvento(
+            usuario: User?,
+            evento: Event
+        ): Boolean {
+            if (fallarOperacion) error("Error de prueba")
+            editados++
+            return resultado
+        }
+
+        override suspend fun eliminarEvento(
+            usuario: User?,
+            id: String
+        ): Boolean {
+            if (fallarOperacion) error("Error de prueba")
+            eliminados++
+            return resultado
+        }
 
         override suspend fun inicializarEventos() {
             if (errorCarga) error("Error de prueba")
@@ -46,6 +67,7 @@ class EventsViewModelTest {
         override suspend fun registrarReporte(
             evento: Event, usuario: User
         ): Boolean {
+            if (fallarOperacion) error("Error de prueba")
             reportes++
             return resultado
         }
@@ -57,6 +79,7 @@ class EventsViewModelTest {
             fotoUri: String?,
             motivoCierre: MotivoCierre?
         ): Boolean {
+            if (fallarOperacion) error("Error de prueba")
             actualizaciones++
             return resultado
         }
@@ -168,5 +191,106 @@ class EventsViewModelTest {
                 EstadoEvento.RESUELTO
             )
         )
+    }
+
+    @Test
+    fun resolverIncidente() = runTest {
+        val vm = EventsViewModel(FakeRepository())
+        advanceUntilIdle()
+        vm.resolverIncidente(usuario(Role.OPERADOR), evento.id)
+        advanceUntilIdle()
+        assertEquals("Incidente resuelto correctamente", vm.operationMessage.value)
+    }
+
+    @Test
+    fun falsaAlarma() = runTest {
+        val vm = EventsViewModel(FakeRepository())
+        advanceUntilIdle()
+        vm.registrarFalsaAlarma(usuario(Role.OPERADOR), evento.id)
+        advanceUntilIdle()
+        assertEquals("Falsa alarma registrada correctamente", vm.operationMessage.value)
+    }
+
+    @Test
+    fun marcarPendiente() = runTest {
+        val vm = EventsViewModel(FakeRepository())
+        advanceUntilIdle()
+        vm.cambiarEstadoEvento(usuario(Role.ADMINISTRADOR), evento.id, EstadoEvento.PENDIENTE)
+        advanceUntilIdle()
+        assertNotNull(vm.operationMessage.value)
+    }
+
+    @Test
+    fun editarIncidente() = runTest {
+        val repo = FakeRepository()
+        val vm = EventsViewModel(repo)
+        advanceUntilIdle()
+        vm.editarEvento(usuario(Role.ADMINISTRADOR), evento)
+        advanceUntilIdle()
+        assertEquals(1, repo.editados)
+        assertNotNull(vm.operationMessage.value)
+    }
+
+    @Test
+    fun eliminarIncidente() = runTest {
+        val repo = FakeRepository()
+        val vm = EventsViewModel(repo)
+        advanceUntilIdle()
+        vm.eliminarEvento(usuario(Role.ADMINISTRADOR), evento.id)
+        advanceUntilIdle()
+        assertEquals(1, repo.eliminados)
+        assertNotNull(vm.operationMessage.value)
+    }
+
+    @Test
+    fun crudRechazado() = runTest {
+        val repo = FakeRepository()
+        repo.resultado = false
+        val vm = EventsViewModel(repo)
+        advanceUntilIdle()
+        vm.eliminarEvento(usuario(Role.AUDITOR), evento.id)
+        advanceUntilIdle()
+        assertNotNull(vm.operationError.value)
+    }
+
+    @Test
+    fun erroresDeOperacion() = runTest {
+        val repo = FakeRepository()
+        repo.fallarOperacion = true
+        val vm = EventsViewModel(repo)
+        advanceUntilIdle()
+        vm.registrarReporte(evento, usuario(Role.SUPERVISOR))
+        advanceUntilIdle()
+        assertNotNull(vm.operationError.value)
+        vm.confirmarAlerta(usuario(Role.OPERADOR), evento.id)
+        advanceUntilIdle()
+        assertNotNull(vm.operationError.value)
+        vm.editarEvento(usuario(Role.ADMINISTRADOR), evento)
+        advanceUntilIdle()
+        assertNotNull(vm.operationError.value)
+        assertFalse(vm.saving.value)
+    }
+
+    @Test
+    fun limpiarSesion() = runTest {
+        val vm = EventsViewModel(FakeRepository())
+        advanceUntilIdle()
+        vm.seleccionarEventoPorId(evento.id)
+        vm.cerrarSesion()
+        vm.limpiarError()
+        vm.limpiarMensaje()
+        assertNull(vm.selectedEvent.value)
+        assertNull(vm.operationError.value)
+        assertNull(vm.operationMessage.value)
+    }
+
+    @Test
+    fun recargarEventos() = runTest {
+        val vm = EventsViewModel(FakeRepository())
+        advanceUntilIdle()
+        vm.seleccionarEventoPorId(evento.id)
+        vm.cargarEventos()
+        advanceUntilIdle()
+        assertEquals(evento, vm.selectedEvent.value)
     }
 }

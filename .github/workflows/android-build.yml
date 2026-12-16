@@ -31,7 +31,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Ejecutar pruebas unitarias
-        run: bash ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        run: bash ./gradlew :app:createDebugUnitTestCoverageReport --no-daemon --stacktrace
 
       - name: Publicar resultados de pruebas
         if: always()
@@ -39,6 +39,17 @@ jobs:
         with:
           name: Resultados-pruebas-unitarias
           path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+
+      - name: Resumen de cobertura
+        run: python3 scripts/coverage_summary.py
+
+      - name: Publicar cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cobertura-pruebas-JaCoCo
+          path: app/build/reports/coverage/
           if-no-files-found: warn
 
       - name: Compilar APK

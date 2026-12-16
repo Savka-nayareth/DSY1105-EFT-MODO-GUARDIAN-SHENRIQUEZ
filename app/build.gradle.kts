@@ -61,6 +61,8 @@ android {
 
         getByName("debug") {
 
+            enableUnitTestCoverage = true
+
             if (usarFirmaPermanente) {
 
                 signingConfig =
