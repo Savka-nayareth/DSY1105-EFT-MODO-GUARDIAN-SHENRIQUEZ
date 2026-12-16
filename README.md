@@ -235,7 +235,7 @@ Por seguridad no se publica el almacén de claves ni su contraseña en el reposi
 
 El historial de commits y las ejecuciones de GitHub Actions documentan las implementaciones, pruebas y correcciones realizadas durante la evaluación.
 
-Tablero Trello: pendiente de incorporar enlace.
+Tablero Trello: [Gestion del proyecto Modo Guardian](https://trello.com/b/yacGbaNO/dsy1105-eft-modo-guardian-shenriquez)
 
 ## 15. Alcance y consideraciones
 
