@@ -31,7 +31,8 @@ fun HomeScreen(
     onOpenCameras: () -> Unit,
     onOpenAlerts: () -> Unit,
     onOpenEvent: (String) -> Unit,
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    camarasRemotas: List<com.example.modoguardian.data.remote.CamaraRemota> = emptyList()
 ) {
     val colors = MaterialTheme.colorScheme
     val azul = colors.primary
@@ -39,7 +40,7 @@ fun HomeScreen(
     val rojo = colors.error
     val amarillo = colors.tertiary
     val gris = colors.onSurfaceVariant
-    val camaras = demoCameras
+    val camaras = camarasRemotas
     val totalCamaras = camaras.size
     val camarasActivas = camaras.count { it.online }
     val camarasInactivas = totalCamaras - camarasActivas
@@ -83,6 +84,10 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+
+            item {
+                WeatherCard()
+            }
 
             //Encabezado
             item {
@@ -262,7 +267,7 @@ fun HomeScreen(
                         )
 
                         Text(
-                            "Datos de cámaras simulados",
+                            "Estado registrado en el servidor",
                             color = gris,
                             style = MaterialTheme.typography.labelSmall
                         )

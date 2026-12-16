@@ -438,6 +438,7 @@ class MainActivity : ComponentActivity() {
                                 onAuthenticated = { usuario ->
 
                                     authViewModel.seleccionarUsuario(usuario)
+                                    camerasViewModel.cargar()
                                     eventsViewModel.limpiarSeleccion()
                                     eventsViewModel.cargarEventos()
 
@@ -475,6 +476,8 @@ class MainActivity : ComponentActivity() {
                             composable(route) {
 
                                 HomeScreen(
+                                    camarasRemotas = camerasState.camaras,
+
 
                                     user = currentUser,
 
