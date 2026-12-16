@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
 
                 loginViewModel.cerrarSesion()
                 authViewModel.cerrarSesion()
-                eventsViewModel.cerrarSesion()\n                camerasViewModel.limpiar()
+                eventsViewModel.cerrarSesion()
+                camerasViewModel.limpiar()
 
                 navController.navigate(Screen.Login.route) {
                     popUpTo(0) {
