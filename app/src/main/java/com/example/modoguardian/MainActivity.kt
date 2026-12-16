@@ -685,6 +685,32 @@ class MainActivity : ComponentActivity() {
                                 }
 
                             EventDetailScreen(
+
+                                onEditar = if (
+                                    currentUser?.rol == Role.ADMINISTRADOR ||
+                                    currentUser?.rol == Role.SUPERVISOR
+                                ) {
+                                    { evento ->
+                                        eventsViewModel.editarEvento(
+                                            currentUser, evento
+                                        )
+                                    }
+                                } else null,
+
+                                onEliminar = if (
+                                    currentUser?.rol == Role.ADMINISTRADOR
+                                ) {
+                                    {
+                                        eventsViewModel.eliminarEvento(
+                                            currentUser, eventId
+                                        )
+                                    }
+                                } else null,
+
+                                crudError = operationError,
+                                crudMensaje = operationMessage,
+                                crudOcupado = saving,
+
                                 canEdit = currentUser?.rol?.puedeGestionarIncidentes == true,
 
                                 event = selectedEvent,

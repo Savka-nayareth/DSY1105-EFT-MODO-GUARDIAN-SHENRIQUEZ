@@ -266,4 +266,50 @@ class GuardianRepository : EventsRepository {
       .obtenerIncidentesSolucionados()
       .map { it.toEvent() }
   }
+
+  override suspend fun editarEvento(
+    usuario: User?,
+    evento: Event
+  ): Boolean {
+
+    if (usuario?.rol !in listOf(
+        Role.ADMINISTRADOR, Role.SUPERVISOR
+    )) return false
+
+    val actualizado = RemoteSession.api().editarEvento(
+      evento.id,
+      EventoEntrada(
+        evento.id,
+        evento.titulo,
+        evento.descripcion,
+        evento.ubicacion,
+        evento.prioridad.name,
+        evento.cameraId
+      )
+    )
+
+    obtenerDatabase().eventDao().guardarEvento(
+      actualizado.copy(
+        evidenciaFotoUri = evento.evidenciaFotoUri,
+        evidenciaVideoUri = evento.evidenciaVideoUri
+      ).toEntity()
+    )
+
+    return true
+  }
+
+  override suspend fun eliminarEvento(
+    usuario: User?,
+    id: String
+  ): Boolean {
+
+    if (usuario?.rol != Role.ADMINISTRADOR)
+      return false
+
+    RemoteSession.api().eliminarEvento(id)
+
+    obtenerDatabase().eventDao().eliminarEventoLocal(id)
+
+    return true
+  }
 }

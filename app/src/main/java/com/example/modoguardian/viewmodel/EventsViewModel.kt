@@ -275,6 +275,50 @@ class EventsViewModel(
     )
   }
 
+
+  fun editarEvento(usuario: User?, evento: Event) {
+    ejecutarCrud("Evento actualizado correctamente") {
+      repository.editarEvento(usuario, evento)
+    }
+  }
+
+  fun eliminarEvento(usuario: User?, id: String) {
+    ejecutarCrud("Evento eliminado correctamente") {
+      repository.eliminarEvento(usuario, id)
+    }
+  }
+
+  private fun ejecutarCrud(
+    mensaje: String,
+    operacion: suspend () -> Boolean
+  ) {
+    if (_saving.value) return
+
+    _saving.value = true
+    _operationError.value = null
+    _operationMessage.value = null
+
+    viewModelScope.launch {
+
+      try {
+
+        if (operacion()) {
+          _operationMessage.value = mensaje
+        } else {
+          _operationError.value = "Operación no autorizada"
+        }
+
+      } catch (e: Exception) {
+
+        _operationError.value =
+          "No se pudo completar la operación"
+
+      } finally {
+        _saving.value = false
+      }
+    }
+  }
+
   fun limpiarError() {
     _operationError.value = null
   }
