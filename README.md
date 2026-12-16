@@ -4,12 +4,10 @@
 
 # Modo Guardián | Evaluación Final Transversal DSY1105
 
-**Estudiante:** Savka Henríquez
-**Proyecto base:** Savka Henríquez y Valentín Montesino
-**Institución:** Duoc UC - Sede Alameda
-**Asignatura:** Desarrollo de Aplicaciones Móviles
-**Modalidad de entrega:** Individual
-**Versión del código fuente:** 1.0.6
+**Savka Henríquez** · Duoc UC, sede Alameda · Desarrollo de Aplicaciones Móviles<br>
+Entrega individual · Proyecto base de Savka Henríquez y Valentín Montesino
+
+[Descargar APK firmado 1.0.6](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases/download/v1.0.6-eft/app-release.apk) · [Instrucciones de ejecución](#10-instrucciones-de-ejecución) · [Pruebas y cobertura](#11-pruebas-y-cobertura) · [Trello](https://trello.com/b/yacGbaNO/dsy1105-eft-modo-guardian-shenriquez)
 
 ## 1. Descripción del proyecto
 
@@ -17,11 +15,16 @@ Modo Guardián es una aplicación móvil nativa para Android orientada a la gest
 
 La aplicación utiliza autenticación real, perfiles de usuario con diferentes permisos, persistencia de datos y comunicación con microservicios REST.
 
-## 2. Descarga de la aplicación
+## 2. Instalación y primer acceso
 
-[Descargar APK firmado v1.0.3](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases/download/v1.0.3-eft/app-release.apk)
+La [versión 1.0.6](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases/tag/v1.0.6-eft) está publicada como prelanzamiento para Android 13 o superior. El APK incluye la aplicación móvil. Los servicios se ejecutan por separado.
 
-[Consultar versiones publicadas](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/releases)
+1. Instala `app-release.apk` en el teléfono. Si tienes una versión anterior con la misma firma, elige **Actualizar**.
+2. Comprueba que el servidor esté activo. Para levantar tu propio entorno, sigue la sección 10 en la rama `main`.
+3. En **Conexión al servidor**, ingresa la URL HTTPS del API Gateway y su clave. Pulsa **Guardar conexión**. Si usas el entorno de la demostración, solicita ambos datos a la responsable del proyecto por un canal privado.
+4. Inicia sesión con una cuenta de demostración, crea una cuenta o selecciona **Continuar con Google**.
+
+La aplicación comprueba la conexión y guarda la clave cifrada con AES-GCM mediante Android Keystore. Para cambiar la dirección o la clave, abre el engranaje de la pantalla de inicio de sesión.
 
 ## 3. Tecnologías utilizadas
 
@@ -31,6 +34,8 @@ La aplicación utiliza autenticación real, perfiles de usuario con diferentes p
 | Jetpack Compose | Interfaces gráficas |
 | MVVM | Organización y separación de responsabilidades |
 | Room | Persistencia local de eventos y referencias de evidencias |
+| Credential Manager | Selección de cuenta de Google |
+| Android Keystore | Protección de la clave que cifra los datos de conexión |
 | Retrofit | Comunicación con APIs REST |
 | Coroutines | Operaciones asíncronas |
 | Spring Boot | Microservicios |
@@ -66,8 +71,8 @@ Los ViewModels heredan de ViewModel y centralizan el estado y la lógica de pres
 
 ## 6. Funcionalidades
 
-- Inicio y cierre de sesión.
-- Registro y actualización de perfil.
+- Inicio de sesión con correo y contraseña o con Google, y cierre de sesión.
+- Registro con selector de cargo, validaciones por campo y actualización de perfil.
 - Recuperación y restablecimiento de contraseña.
 - Navegación según roles.
 - Registro, consulta, modificación y eliminación de incidentes.
@@ -89,7 +94,21 @@ Los ViewModels heredan de ViewModel y centralizan el estado y la lógica de pres
 | Operador | operador@guardian.test | Seguimiento y actualización de estados |
 | Auditor | auditor@guardian.test | Consulta de información |
 
-La contraseña de las cuentas ficticias de demostración es 123456. No utilizar estas credenciales para producción.
+Las cuentas de demostración se crean con la contraseña inicial `123456` cuando el modo de demostración está activo. Usa datos ficticios y limita el acceso al entorno durante las pruebas.
+
+### Registro y permisos
+
+- **Operador** puede registrarse sin código de cargo.
+- **Supervisor** y **Administrador** requieren un código de autorización distinto para cada cargo. El servidor valida el código antes de crear la cuenta. Cada código es compartido y reutilizable hasta que se cambie.
+- **Auditor** está disponible como perfil de consulta y queda fuera del registro público.
+
+La **clave del servidor** conecta la aplicación con el gateway. El **código de cargo** autoriza el registro privilegiado. La **contraseña personal** sirve para iniciar sesión con correo.
+
+### Acceso con Google
+
+Android solicita un desafío de un solo uso al servidor y abre el selector de cuentas. El microservicio valida la firma del token, su emisor, destinatario, vencimiento, correo verificado y desafío. Una cuenta nueva ingresa como operador. En los accesos posteriores se conserva el rol asignado en el servidor.
+
+Si el correo ya se registró con contraseña, se debe usar el método original. Con OAuth en modo de prueba, utiliza una cuenta habilitada en Google Auth Platform. Para usar otra firma de Android, registra el paquete `com.example.modoguardian` y la huella SHA-1 correspondiente en el proyecto OAuth. El ID de cliente web configurado en Android debe coincidir con el que valida el backend.
 
 ## 8. Microservicios y endpoints
 
@@ -99,6 +118,9 @@ Las solicitudes protegidas utilizan X-Guardian-Key y, cuando corresponde, Author
 
 | Método | Endpoint | Operación |
 |---|---|---|
+| GET | /auth/health | Comprobar el servicio de usuarios y su base de datos |
+| POST | /auth/google/challenge | Generar un desafío de un solo uso |
+| POST | /auth/google | Validar la identidad de Google y abrir una sesión |
 | POST | /auth/register | Registrar usuario |
 | POST | /auth/login | Iniciar sesión |
 | GET | /auth/me | Consultar perfil |
@@ -148,27 +170,46 @@ La consulta meteorológica utiliza una ubicación predefinida de Santiago, indep
 - JDK 17.
 - Maven, Python 3 y Gradle Wrapper.
 
-### Iniciar el backend
+### Preparar los códigos de autorización
 
-Desde la raíz del repositorio:
+Usa la rama **main** para incluir la actualización de `backend/start.sh` posterior a la publicación del APK 1.0.6. El script busca dos secretos distintos de 43 caracteres. Si faltan, intenta leer las copias privadas del entorno.
+
+| Secreto personal de Codespaces | Archivo local de respaldo |
+|---|---|
+| `GUARDIAN_ADMIN_INVITE` | `backend/runtime/admin-invite.key` |
+| `GUARDIAN_SUPERVISOR_INVITE` | `backend/runtime/supervisor-invite.key` |
+
+Para un entorno independiente sin secretos previos, ejecuta este bloque una sola vez en Bash desde la raíz del proyecto. Crea únicamente los códigos que faltan y no imprime sus valores.
+
+```bash
+(
+  set -e
+  umask 077
+  mkdir -p backend/runtime
+  for cargo in admin supervisor; do
+    archivo="backend/runtime/$cargo-invite.key"
+    variable="GUARDIAN_${cargo^^}_INVITE"
+    if [ -z "${!variable:-}" ] && [ ! -s "$archivo" ]; then
+      python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$archivo"
+    fi
+  done
+)
+```
+
+Para conservar los mismos códigos al recrear un Codespace, guarda cada valor como secreto personal de Codespaces con acceso limitado al repositorio. Reinicia el Codespace para cargar los cambios. Los secretos disponibles al iniciar tienen prioridad sobre los archivos locales. Mantén las claves fuera del control de versiones y del video.
+
+### Iniciar el backend
 
 ```bash
 bash backend/start.sh
-```
-
-Comprobar disponibilidad:
-
-```bash
 curl -fsS http://127.0.0.1:8080/health
 ```
 
-Los tres microservicios deben responder con estado UP.
+Comprueba que `/auth`, `/events` y `/cameras` aparezcan como `UP`. El gateway genera su clave en `backend/runtime/gateway.key` al iniciar por primera vez.
 
-Desde GitHub Codespaces, habilitar el puerto 8080 para una demostración controlada. Mantener los puertos internos privados.
+En Codespaces, abre **Puertos** y copia la dirección HTTPS reenviada del puerto **8080**. Para probar desde un teléfono externo, permite el acceso público solo a ese puerto durante la demostración. Mantén privados 8081, 8082 y 8083. Después de reiniciar Codespaces, revisa la visibilidad de 8080 si la aplicación no puede conectarse.
 
-Configurar en la aplicación la URL HTTPS del gateway y la clave generada en backend/runtime/gateway.key.
-
-Detener los servicios después de la demostración:
+Al terminar, vuelve a poner el puerto en privado y detén los servicios.
 
 ```bash
 bash backend/stop.sh
@@ -191,24 +232,26 @@ bash ./gradlew :app:testDebugUnitTest
 bash ./gradlew :app:createDebugUnitTestCoverageReport
 ```
 
-Resultados de cobertura de líneas de la versión 1.0.3:
+Resultados de cobertura de líneas de la versión 1.0.6:
 
 | Componente | Líneas cubiertas | Cobertura |
 |---|---|---|
 | EventsViewModel | 170 de 191 | 89,01% |
-| AuthValidator | 26 de 26 | 100% |
+| AuthValidator | 35 de 35 | 100% |
 
 Las dos clases evaluadas superan el umbral del 80%. Los porcentajes corresponden a las clases analizadas y no a la totalidad del proyecto.
 
-[Evidencia de compilación y pruebas Android](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/actions/runs/49859545390)
+[Evidencia de compilación y pruebas Android](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/actions/runs/49898717199)
 
-[Evidencia de pruebas de integración del backend](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/actions/runs/49676679560)
+[Evidencia de pruebas de integración del backend](https://github.com/Savka-nayareth/DSY1105-EFT-MODO-GUARDIAN-SHENRIQUEZ/actions/runs/49902881712)
 
 ## 12. Validación funcional en dispositivo Android
 
 El 16 de diciembre de 2026 se realizaron las siguientes pruebas manuales:
 
-- Inicio de sesión como supervisor.
+- Registro de supervisor con código de autorización e inicio de sesión.
+- Acceso con Google, registro de administrador y recuperación de contraseña.
+- Exportación del historial de eventos en PDF.
 - Consulta de datos meteorológicos desde Open-Meteo.
 - Obtención de ubicación del dispositivo.
 - Captura de fotografía y visualización de evidencia.
@@ -239,7 +282,7 @@ Por seguridad no se publica el almacén de claves ni su contraseña en el reposi
 
 El historial de commits y las ejecuciones de GitHub Actions documentan las implementaciones, pruebas y correcciones realizadas durante la evaluación.
 
-Tablero Trello: [Gestion del proyecto Modo Guardian](https://trello.com/b/yacGbaNO/dsy1105-eft-modo-guardian-shenriquez)
+Tablero Trello: [Gestión del proyecto Modo Guardián](https://trello.com/b/yacGbaNO/dsy1105-eft-modo-guardian-shenriquez)
 
 ## 15. Alcance y consideraciones
 
@@ -247,9 +290,9 @@ Tablero Trello: [Gestion del proyecto Modo Guardian](https://trello.com/b/yacGba
 - Las fotografías y videos permanecen almacenados localmente en el dispositivo.
 - El módulo de cámaras gestiona un catálogo y estados registrados; no transmite video CCTV en vivo.
 - La recuperación de contraseña admite SMTP configurable; en el entorno de demostración se utiliza un código generado en el registro privado del servicio.
-- La incorporación de Google como proveedor de autenticación no forma parte de la versión de autenticación validada.
+- El acceso con Google requiere conexión a Internet y una cuenta autorizada durante la fase de pruebas.
 - El backend en Codespaces debe estar activo durante la demostración.
 
 ## 16. Conclusión
 
-Modo Guardián integra desarrollo móvil nativo, recursos del dispositivo, arquitectura modular, servicios REST, persistencia y pruebas automatizadas. La versión final incorpora mejoras obtenidas durante las pruebas funcionales realizadas en un dispositivo Android real.
+Modo Guardián integra desarrollo móvil nativo, recursos del dispositivo, arquitectura modular, servicios REST, persistencia y pruebas automatizadas. La versión 1.0.6 incorpora mejoras obtenidas durante las pruebas funcionales realizadas en un dispositivo Android real.
