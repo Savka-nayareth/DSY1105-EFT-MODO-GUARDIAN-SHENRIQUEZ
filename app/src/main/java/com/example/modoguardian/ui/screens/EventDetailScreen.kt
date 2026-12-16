@@ -45,7 +45,12 @@ fun EventDetailScreen(
     onStatusChange: (EstadoEvento, String?) -> Unit,
     onCloseWithReason:
         ((MotivoCierre, String?) -> Unit)? = null,
-    canEdit: Boolean = true
+    canEdit: Boolean = true,
+    onEditar: ((Event) -> Unit)? = null,
+    onEliminar: (() -> Unit)? = null,
+    crudError: String? = null,
+    crudMensaje: String? = null,
+    crudOcupado: Boolean = false
 ) {
 
     val context = LocalContext.current
@@ -438,6 +443,9 @@ fun EventDetailScreen(
                                 MaterialTheme.typography.labelMedium
                         )
 
+                        EventCrudActions(event, onEditar, onEliminar, crudOcupado)
+                        crudError?.let { Text(it, color = colors.error) }
+                        crudMensaje?.let { Text(it, color = colors.primary) }
                         if (canEdit && event.estado == EstadoEvento.PENDIENTE) {
 
                             Button(

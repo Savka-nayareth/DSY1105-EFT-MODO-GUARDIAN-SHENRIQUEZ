@@ -91,7 +91,7 @@ fun EventCrudActions(
                     Box {
 
                         TextButton(onClick = { menu = true }) {
-                            Text("Prioridad: \${prioridad.name}")
+                            Text("Prioridad: ${prioridad.name}")
                         }
 
                         DropdownMenu(
