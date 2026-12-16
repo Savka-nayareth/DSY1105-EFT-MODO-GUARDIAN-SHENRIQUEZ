@@ -26,6 +26,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.io.File
+import android.net.Uri
+import android.os.Environment
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +56,59 @@ fun ReportIncidentScreen(
 
     var prioridadMenu by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    var capturaPendiente by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    val camaraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { exito ->
+        if (exito) {
+            fotoUri = capturaPendiente
+            validationError = null
+        }
+        capturaPendiente = null
+    }
+
+    fun obtenerUbicacion() {
+        try {
+            val manager = context.getSystemService(
+                android.location.LocationManager::class.java
+            )
+
+            manager.getCurrentLocation(
+                android.location.LocationManager.NETWORK_PROVIDER,
+                null,
+                context.mainExecutor
+            ) { location ->
+
+                if (location != null) {
+                    ubicacion = String.format(
+                        java.util.Locale.US,
+                        "%.4f, %.4f",
+                        location.latitude,
+                        location.longitude
+                    )
+                    validationError = null
+                } else {
+                    validationError = "Ubicación no disponible"
+                }
+            }
+        } catch (e: Exception) {
+            validationError = "Activa la ubicación del dispositivo"
+        }
+    }
+
+    val permisoUbicacion = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { autorizado ->
+        if (autorizado) {
+            obtenerUbicacion()
+        } else {
+            validationError = "Permiso de ubicación denegado"
+        }
+    }
 
     val fotoLauncher =
         rememberLauncherForActivityResult(
@@ -180,6 +238,25 @@ fun ReportIncidentScreen(
                 singleLine = true
             )
 
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    if (androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        obtenerUbicacion()
+                    } else {
+                        permisoUbicacion.launch(
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    }
+                }
+            ) {
+                Text("Usar ubicación del dispositivo")
+            }
+
             ExposedDropdownMenuBox(
                 expanded = prioridadMenu,
                 onExpandedChange = {
@@ -240,6 +317,30 @@ fun ReportIncidentScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Adjuntar fotografía")
+            }
+
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    try {
+                        val carpeta = requireNotNull(
+                            context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                        )
+                        carpeta.mkdirs()
+                        val archivo = File.createTempFile("evidencia_", ".jpg", carpeta)
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            context.packageName + ".provider",
+                            archivo
+                        )
+                        capturaPendiente = uri.toString()
+                        camaraLauncher.launch(uri)
+                    } catch (e: Exception) {
+                        validationError = "No se pudo abrir la cámara"
+                    }
+                }
+            ) {
+                Text("Tomar fotografía con cámara")
             }
 
             if (fotoUri != null) {
